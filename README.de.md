@@ -18,7 +18,7 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
 
 ### Download
 
-**[companions.exe und companions-settings.exe aus dem neuesten Release](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · kein Installer, keine Adminrechte
+**[DesktopCompanions-Setup.exe aus dem neuesten Release](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · installiert pro Benutzer, keine Adminrechte
 
 </div>
 
@@ -256,19 +256,20 @@ Alle Zahlen und wie sie gemessen wurden: [docs/benchmarks.md](docs/benchmarks.md
 
 Voraussetzung: Windows 11 x64. Windows 10 x64 sollte laufen, ist aber nicht getestet.
 
-1. `companions.exe` und `companions-settings.exe` von der
-   [Releases](https://github.com/MinecollYT/desktop-companions/releases)-Seite herunterladen.
-2. Beide Dateien in denselben Ordner legen. `companions.exe` startet die Einstellungen aus dem
-   eigenen Ordner.
-3. `companions.exe` starten. Eine Ente erscheint auf der Taskleiste, das Icon im Tray.
+`DesktopCompanions-Setup-<version>.exe` von der [Releases](https://github.com/MinecollYT/desktop-companions/releases)-Seite herunterladen und starten. Es
+installiert pro Benutzer nach `%LOCALAPPDATA%\Programs\Desktop Companions`, ohne Adminrechte (der
+Ordner lässt sich ändern). Optionen: mit Windows starten, Desktop-Verknüpfung. Updates installieren
+sich selbst (siehe [Datenschutz](#datenschutz)).
 
-Entfernen: über das Tray-Menü beenden, vorher "Mit Windows starten" ausschalten, falls aktiv, dann
-die beiden exe-Dateien und `%APPDATA%\DesktopCompanions` löschen.
+Entfernen: Windows-Einstellungen > Apps > Installierte Apps > Desktop Companions > Deinstallieren.
+Einstellungen und Spielstand bleiben, außer du bestätigst das Entfernen.
+
+Der Installer hat noch keine Authenticode-Signatur, SmartScreen warnt deshalb beim ersten Download.
+Prüf stattdessen die Release-Signatur wie in [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself) beschrieben.
 
 ## Stand und bekannte Einschränkungen
 
 - Nur Windows.
-- Version 0.1.0, noch kein Installer.
 - Werte wie die Verblassdauer der Fußspuren, die Laufgeschwindigkeit oder die
   Geschenk-Wahrscheinlichkeiten stehen nur in der `config.toml`, nicht im Einstellungsfenster.
 

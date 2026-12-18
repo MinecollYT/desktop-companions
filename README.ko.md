@@ -18,7 +18,7 @@ Rust로 작성했습니다. 작은 exe 두 개, 런타임 없음, 계정 없음,
 
 ### 다운로드
 
-**[최신 릴리스의 companions.exe와 companions-settings.exe](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · 설치 프로그램 없음, 관리자 권한 불필요
+**[최신 릴리스의 DesktopCompanions-Setup.exe](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · 사용자별 설치, 관리자 권한 불필요
 
 </div>
 
@@ -227,18 +227,20 @@ Desktop Companions에는 계정, 원격 측정, 광고가 없습니다. 설정, 
 
 Windows 11 x64가 필요합니다. Windows 10 x64에서도 동작할 것으로 보이지만 테스트하지 않았습니다.
 
-1. [Releases](https://github.com/MinecollYT/desktop-companions/releases) 페이지에서 `companions.exe`와
-   `companions-settings.exe`를 다운로드합니다.
-2. 두 파일을 같은 폴더에 넣습니다. `companions.exe`는 자신의 폴더에서 설정을 실행합니다.
-3. `companions.exe`를 실행합니다. 작업 표시줄에 오리가 나타나고 트레이에 아이콘이 표시됩니다.
+[Releases](https://github.com/MinecollYT/desktop-companions/releases) 페이지에서 `DesktopCompanions-Setup-<version>.exe`를 다운로드해 실행합니다. 관리자
+권한 없이 사용자별로 `%LOCALAPPDATA%\Programs\Desktop Companions`에 설치됩니다(폴더는 바꿀 수
+있습니다). 옵션: Windows 시작 시 실행, 바탕 화면 바로 가기. 업데이트는 자동으로 설치됩니다
+([개인정보](#개인정보-보호) 참고).
 
-제거하려면: 트레이 메뉴에서 종료하고, "Windows 시작 시 실행"을 켰다면 먼저 끈 다음,
-두 exe와 `%APPDATA%\DesktopCompanions`를 삭제합니다.
+제거하려면: Windows 설정 > 앱 > 설치된 앱 > Desktop Companions > 제거. 제거를 확인하지 않으면
+설정과 저장 데이터는 남습니다.
+
+설치 프로그램에는 아직 Authenticode 서명이 없어서 처음 다운로드할 때 SmartScreen이 경고합니다.
+대신 [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself)에 설명된 대로 릴리스 서명을 확인하세요.
 
 ## 상태 및 알려진 제한 사항
 
 - Windows 전용입니다.
-- 버전 0.1.0이며, 설치 프로그램은 아직 없습니다.
 - 발자국이 사라지는 시간, 걷는 속도, 선물 가중치 같은 값은 `config.toml`에만 있고 설정 창에는 없습니다.
 
 ## 소스에서 빌드

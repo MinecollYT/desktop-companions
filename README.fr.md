@@ -18,7 +18,7 @@
 
 ### Téléchargement
 
-**[companions.exe et companions-settings.exe de la dernière version](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · pas d’installateur, pas de droits administrateur
+**[DesktopCompanions-Setup.exe de la dernière version](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · installation par utilisateur, pas de droits administrateur
 
 </div>
 
@@ -256,21 +256,21 @@ Tous les chiffres et la façon dont ils ont été mesurés : [docs/benchmarks.md
 
 Nécessite Windows 11 x64. Windows 10 x64 devrait fonctionner mais n’a pas été testé.
 
-1. Téléchargez `companions.exe` et `companions-settings.exe` depuis la page
-   [Releases](https://github.com/MinecollYT/desktop-companions/releases).
-2. Mettez les deux fichiers dans le même dossier. `companions.exe` lance les paramètres depuis son
-   propre dossier.
-3. Lancez `companions.exe`. Un canard apparaît sur la barre des tâches et l’icône s’affiche dans la
-   zone de notification.
+Téléchargez `DesktopCompanions-Setup-<version>.exe` depuis la page [Releases](https://github.com/MinecollYT/desktop-companions/releases) et lancez-le. Il
+s’installe par utilisateur dans `%LOCALAPPDATA%\Programs\Desktop Companions`, sans droits
+administrateur (le dossier peut être changé). Options : démarrer avec Windows, raccourci sur le
+bureau. Les mises à jour s’installent toutes seules (voir [Confidentialité](#confidentialité)).
 
-Pour le supprimer : quittez depuis le menu de la zone de notification, désactivez d’abord
-« Démarrer avec Windows » si vous l’aviez activé, puis supprimez les deux exe et
-`%APPDATA%\DesktopCompanions`.
+Pour le supprimer : Paramètres Windows > Applications > Applications installées > Desktop
+Companions > Désinstaller. Vos paramètres et votre sauvegarde restent, sauf si vous confirmez leur
+suppression.
+
+L’installateur n’a pas encore de signature Authenticode, SmartScreen avertit donc au premier
+téléchargement. Vérifiez plutôt la signature de la version comme décrit dans [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself).
 
 ## État et limites connues
 
 - Windows uniquement.
-- Version 0.1.0, pas encore d’installateur.
 - Des valeurs comme la durée d’effacement des empreintes, la vitesse de marche ou les probabilités
   des cadeaux ne sont que dans `config.toml`, pas dans la fenêtre des paramètres.
 

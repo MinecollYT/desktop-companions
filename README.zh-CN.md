@@ -18,7 +18,7 @@
 
 ### 下载
 
-**[最新版本中的 companions.exe 和 companions-settings.exe](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · 无需安装程序，无需管理员权限
+**[最新版本中的 DesktopCompanions-Setup.exe](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · 按用户安装，无需管理员权限
 
 </div>
 
@@ -226,18 +226,18 @@ Release 构建，Windows 11，2560x1440，每次运行 60 秒，声音静音：
 
 需要 Windows 11 x64。Windows 10 x64 应该可以运行，但未经测试。
 
-1. 从 [Releases](https://github.com/MinecollYT/desktop-companions/releases) 页面下载 `companions.exe` 和
-   `companions-settings.exe`。
-2. 把两个文件放在同一个文件夹中。`companions.exe` 会从自己所在的文件夹启动设置。
-3. 启动 `companions.exe`。任务栏上会出现一只鸭子，托盘中会出现图标。
+从 [Releases](https://github.com/MinecollYT/desktop-companions/releases) 页面下载 `DesktopCompanions-Setup-<version>.exe` 并运行。它按用户安装到
+`%LOCALAPPDATA%\Programs\Desktop Companions`，无需管理员权限（文件夹可以更改）。选项：随 Windows
+启动、桌面快捷方式。更新会自动安装（参见[隐私](#隐私)）。
 
-卸载：从托盘菜单退出，如果开启了“随 Windows 启动”，请先关闭，然后删除这两个 exe 和
-`%APPDATA%\DesktopCompanions`。
+卸载：Windows 设置 > 应用 > 已安装的应用 > Desktop Companions > 卸载。除非你确认删除，否则设置和存档会保留。
+
+安装程序还没有 Authenticode 签名，所以首次下载时 SmartScreen 会发出警告。请改为按
+[docs/releasing.md](docs/releasing.md#verifying-a-download-yourself) 中的说明检查版本签名。
 
 ## 状态和已知限制
 
 - 仅支持 Windows。
-- 版本 0.1.0，暂无安装程序。
 - 脚印消失时间、行走速度或礼物权重等数值只能在 `config.toml` 中修改，设置窗口里没有。
 
 ## 从源码构建

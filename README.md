@@ -18,7 +18,7 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
 
 ### Download
 
-**[companions.exe and companions-settings.exe from the latest release](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · no installer, no admin rights
+**[DesktopCompanions-Setup.exe from the latest release](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · installs per user, no admin rights
 
 </div>
 
@@ -244,18 +244,20 @@ All numbers and how they were measured: [docs/benchmarks.md](docs/benchmarks.md)
 
 Requires Windows 11 x64. Windows 10 x64 should work but has not been tested.
 
-1. Download `companions.exe` and `companions-settings.exe` from the
-   [Releases](https://github.com/MinecollYT/desktop-companions/releases) page.
-2. Put both files in the same folder. `companions.exe` starts the settings from its own folder.
-3. Start `companions.exe`. A duck appears on the taskbar and the icon shows up in the tray.
+Download `DesktopCompanions-Setup-<version>.exe` from the [Releases](https://github.com/MinecollYT/desktop-companions/releases) page and run it. It installs
+per user to `%LOCALAPPDATA%\Programs\Desktop Companions` without admin rights (the folder can be
+changed). Options: start with Windows, desktop shortcut. Updates install themselves (see
+[Privacy](#privacy)).
 
-To remove it: quit from the tray menu, turn off "Start with Windows" first if you turned it on,
-then delete the two exes and `%APPDATA%\DesktopCompanions`.
+To remove it: Windows Settings > Apps > Installed apps > Desktop Companions > Uninstall. Your settings
+and save game stay unless you answer yes when asked to remove them.
+
+The installer has no Authenticode signature yet, so SmartScreen warns on the first download. Check the
+release signature instead, as described in [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself).
 
 ## Status and known limitations
 
 - Windows only.
-- Version 0.1.0, no installer yet.
 - Values like footprint fade time, walking speed or gift weights are only in `config.toml`, not in
   the settings window.
 

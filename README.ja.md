@@ -18,7 +18,7 @@ Rust で書かれています。小さな exe が 2 つだけ。ランタイム�
 
 ### ダウンロード
 
-**[最新リリースの companions.exe と companions-settings.exe](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · インストーラーなし、管理者権限は不要
+**[最新リリースの DesktopCompanions-Setup.exe](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · ユーザーごとにインストール、管理者権限は不要
 
 </div>
 
@@ -227,18 +227,20 @@ Desktop Companions には、アカウント、テレメトリ、広告があり�
 
 Windows 11 x64 が必要です。Windows 10 x64 でも動くはずですが、テストしていません。
 
-1. [Releases](https://github.com/MinecollYT/desktop-companions/releases) ページから `companions.exe` と
-   `companions-settings.exe` をダウンロードします。
-2. 2 つのファイルを同じフォルダーに置きます。`companions.exe` は自分のフォルダーから設定を起動します。
-3. `companions.exe` を起動します。タスクバーにアヒルが現れ、トレイにアイコンが表示されます。
+[Releases](https://github.com/MinecollYT/desktop-companions/releases) ページから `DesktopCompanions-Setup-<version>.exe` をダウンロードして実行します。
+管理者権限なしで、ユーザーごとに `%LOCALAPPDATA%\Programs\Desktop Companions` にインストールされます
+(フォルダーは変更できます)。オプション: Windows 起動時に開始、デスクトップのショートカット。
+アップデートは自動でインストールされます ([プライバシー](#プライバシー)を参照)。
 
-削除するには: トレイ メニューから終了し、「Windows 起動時に開始」をオンにしていた場合は先にオフにして、
-2 つの exe と `%APPDATA%\DesktopCompanions` を削除します。
+削除するには: Windows の設定 > アプリ > インストールされているアプリ > Desktop Companions > アンインストール。
+削除を確認しない限り、設定とセーブデータは残ります。
+
+インストーラーにはまだ Authenticode 署名がないため、最初のダウンロード時に SmartScreen が警告します。
+代わりに [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself) の説明どおりにリリースの署名を確認してください。
 
 ## 現状と既知の制限
 
 - Windows のみ。
-- バージョン 0.1.0 で、インストーラーはまだありません。
 - 足跡が消えるまでの時間、歩く速さ、ギフトの重みなどの値は `config.toml` にのみあり、設定ウィンドウにはありません。
 
 ## ソースからのビルド

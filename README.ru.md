@@ -18,7 +18,7 @@
 
 ### Скачать
 
-**[companions.exe и companions-settings.exe из последнего релиза](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · без установщика, без прав администратора
+**[DesktopCompanions-Setup.exe из последнего релиза](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · установка для одного пользователя, без прав администратора
 
 </div>
 
@@ -251,18 +251,20 @@ UI-фреймворка. Пока ничего не меняется, ничег
 
 Требуется Windows 11 x64. Windows 10 x64 должна работать, но не проверялась.
 
-1. Скачайте `companions.exe` и `companions-settings.exe` со страницы
-   [Releases](https://github.com/MinecollYT/desktop-companions/releases).
-2. Положите оба файла в одну папку. `companions.exe` запускает настройки из своей папки.
-3. Запустите `companions.exe`. На панели задач появится утка, а значок появится в трее.
+Скачайте `DesktopCompanions-Setup-<version>.exe` со страницы [Releases](https://github.com/MinecollYT/desktop-companions/releases) и запустите. Установка
+идёт для текущего пользователя в `%LOCALAPPDATA%\Programs\Desktop Companions` без прав
+администратора (папку можно изменить). Опции: запуск вместе с Windows, ярлык на рабочем столе.
+Обновления устанавливаются сами (см. [Конфиденциальность](#конфиденциальность)).
 
-Чтобы удалить: выйдите через меню в трее, сначала отключите «Запуск вместе с Windows», если
-включали, затем удалите оба exe и `%APPDATA%\DesktopCompanions`.
+Чтобы удалить: Параметры Windows > Приложения > Установленные приложения > Desktop Companions >
+Удалить. Настройки и сохранение остаются, если вы не подтвердите их удаление.
+
+У установщика пока нет подписи Authenticode, поэтому SmartScreen предупреждает при первой
+загрузке. Вместо этого проверьте подпись релиза, как описано в [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself).
 
 ## Состояние и известные ограничения
 
 - Только Windows.
-- Версия 0.1.0, установщика пока нет.
 - Значения вроде времени исчезновения следов, скорости ходьбы или весов подарков есть только в
   `config.toml`, а не в окне настроек.
 

@@ -9,6 +9,7 @@
 #
 #   scripts/release.ps1 -Version 0.2.0                  # build, test, pack, sign into dist/
 #   scripts/release.ps1 -Version 0.2.0 -Upload          # same, then gh release upload v0.2.0
+#   scripts/release.ps1 -Version 0.2.0 -NoSign          # local test build: installer only, unsigned
 #
 # The private key path comes from -Key or the environment variable
 # COMPANIONS_SIGN_KEY, Inno Setup's compiler from -Iscc, the environment variable
@@ -17,7 +18,8 @@ param(
     [Parameter(Mandatory)] [string] $Version,
     [string] $Key = $env:COMPANIONS_SIGN_KEY,
     [string] $Iscc = $env:ISCC,
-    [switch] $Upload
+    [switch] $Upload,
+    [switch] $NoSign
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -35,7 +37,8 @@ function Run([string] $exe, [string[]] $argv) {
 
 # --- Checks before anything is built --------------------------------------------
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "Version must look like 1.2.3" }
-if (-not $Key -or -not (Test-Path $Key)) { Fail "Signing key not found. Pass -Key <path> or set COMPANIONS_SIGN_KEY." }
+if ($NoSign -and $Upload) { Fail "-NoSign builds are for local tests and cannot be uploaded" }
+if (-not $NoSign -and (-not $Key -or -not (Test-Path $Key))) { Fail "Signing key not found. Pass -Key <path> or set COMPANIONS_SIGN_KEY." }
 if (-not $Iscc) { $Iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source }
 if (-not $Iscc -or -not (Test-Path $Iscc)) { Fail "Inno Setup compiler not found. Pass -Iscc <path to ISCC.exe> or set ISCC." }
 $iss = Join-Path $repo 'installer/desktop-companions.iss'
@@ -49,9 +52,11 @@ if ($cargoVersion -ne $Version) { Fail "Cargo.toml has version $cargoVersion, no
 $libRs = Get-Content crates/updater/src/lib.rs -Raw
 if ($libRs -notmatch '"(ssh-ed25519 [A-Za-z0-9+/=]+)[^"]*"') { Fail "RELEASE_PUBKEY not found in crates/updater/src/lib.rs" }
 $embedded = $Matches[1]
-$derived = (& $SshKeygen -y -f $Key) -join ''
-if ($LASTEXITCODE -ne 0) { Fail "Could not read the signing key" }
-if (-not $derived.StartsWith($embedded)) { Fail "Signing key does not match RELEASE_PUBKEY in crates/updater/src/lib.rs" }
+if (-not $NoSign) {
+    $derived = (& $SshKeygen -y -f $Key) -join ''
+    if ($LASTEXITCODE -ne 0) { Fail "Could not read the signing key" }
+    if (-not $derived.StartsWith($embedded)) { Fail "Signing key does not match RELEASE_PUBKEY in crates/updater/src/lib.rs" }
+}
 
 if (git status --porcelain) { Write-Host "WARNING: working tree is not clean" -ForegroundColor Yellow }
 
@@ -85,13 +90,22 @@ foreach ($dir in 'animals', 'accessories', 'items') {
         Copy-Item $_.FullName $dest
     }
 }
+# License texts of every linked crate and bundled font, installed next to the exes.
+Run powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'third-party-notices.ps1'), '-OutFile', (Join-Path $stage 'THIRD_PARTY_LICENSES.txt'))
 
 # --- Installer ---------------------------------------------------------------------------
 # Contract with installer/desktop-companions.iss: /DAppVersion, /DBinDir (the staged
-# exes and assets), /DOutDir; it writes DesktopCompanions-Setup-<version>.exe and
+# exes, assets and THIRD_PARTY_LICENSES.txt), /DOutDir; it writes DesktopCompanions-Setup-<version>.exe and
 # understands /RELAUNCH=1 (start the pets again after a silent update, as rift does).
 Run $Iscc @("/DAppVersion=$Version", "/DBinDir=$stage", "/DOutDir=$dist", $iss)
 if (-not (Test-Path $setup)) { Fail "Inno Setup did not write $setup" }
+
+if ($NoSign) {
+    Write-Host ""
+    Write-Host "Unsigned test build (no manifest, not for release):" -ForegroundColor Yellow
+    Get-Item $setup | ForEach-Object { "  {0}  ({1:N0} bytes)" -f $_.Name, $_.Length }
+    exit 0
+}
 
 # --- Sign ------------------------------------------------------------------------------
 $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()

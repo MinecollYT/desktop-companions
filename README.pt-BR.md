@@ -18,7 +18,7 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
 
 ### Download
 
-**[companions.exe e companions-settings.exe da última versão](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · sem instalador, sem direitos de administrador
+**[DesktopCompanions-Setup.exe da última versão](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · instala por usuário, sem direitos de administrador
 
 </div>
 
@@ -252,19 +252,20 @@ Todos os números e como foram medidos: [docs/benchmarks.md](docs/benchmarks.md)
 
 Requer Windows 11 x64. O Windows 10 x64 deve funcionar, mas não foi testado.
 
-1. Baixe `companions.exe` e `companions-settings.exe` na página de
-   [Releases](https://github.com/MinecollYT/desktop-companions/releases).
-2. Coloque os dois arquivos na mesma pasta. O `companions.exe` abre as configurações a partir da
-   própria pasta.
-3. Inicie o `companions.exe`. Um pato aparece na barra de tarefas e o ícone aparece na bandeja.
+Baixe `DesktopCompanions-Setup-<version>.exe` na página de [Releases](https://github.com/MinecollYT/desktop-companions/releases) e execute. Ele instala
+por usuário em `%LOCALAPPDATA%\Programs\Desktop Companions`, sem direitos de administrador (a pasta
+pode ser alterada). Opções: iniciar com o Windows, atalho na área de trabalho. As atualizações se
+instalam sozinhas (veja [Privacidade](#privacidade)).
 
-Para remover: saia pelo menu da bandeja, desative antes "Iniciar com o Windows" se tiver ativado,
-depois apague os dois exe e `%APPDATA%\DesktopCompanions`.
+Para remover: Configurações do Windows > Aplicativos > Aplicativos instalados > Desktop Companions >
+Desinstalar. Suas configurações e seu progresso ficam, a menos que você confirme a remoção.
+
+O instalador ainda não tem assinatura Authenticode, então o SmartScreen avisa no primeiro download.
+Confira em vez disso a assinatura da versão como descrito em [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself).
 
 ## Status e limitações conhecidas
 
 - Somente Windows.
-- Versão 0.1.0, ainda sem instalador.
 - Valores como o tempo para as pegadas sumirem, a velocidade de caminhada ou os pesos dos presentes
   só existem no `config.toml`, não na janela de configurações.
 

@@ -18,7 +18,7 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
 
 ### Descarga
 
-**[companions.exe y companions-settings.exe de la última versión](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · sin instalador, sin permisos de administrador
+**[DesktopCompanions-Setup.exe de la última versión](https://github.com/MinecollYT/desktop-companions/releases/latest)** · Windows 11 x64 · se instala por usuario, sin permisos de administrador
 
 </div>
 
@@ -249,18 +249,20 @@ Todas las cifras y cómo se midieron: [docs/benchmarks.md](docs/benchmarks.md) (
 
 Requiere Windows 11 x64. Windows 10 x64 debería funcionar, pero no se ha probado.
 
-1. Descarga `companions.exe` y `companions-settings.exe` desde la página de
-   [Releases](https://github.com/MinecollYT/desktop-companions/releases).
-2. Pon los dos archivos en la misma carpeta. `companions.exe` abre los ajustes desde su propia carpeta.
-3. Inicia `companions.exe`. Aparece un pato en la barra de tareas y el icono en la bandeja.
+Descarga `DesktopCompanions-Setup-<version>.exe` desde la página de [Releases](https://github.com/MinecollYT/desktop-companions/releases) y ejecútalo. Se
+instala por usuario en `%LOCALAPPDATA%\Programs\Desktop Companions` sin permisos de administrador
+(la carpeta se puede cambiar). Opciones: iniciar con Windows, acceso directo en el escritorio. Las
+actualizaciones se instalan solas (ver [Privacidad](#privacidad)).
 
-Para desinstalar: sal desde el menú de la bandeja, desactiva antes "Iniciar con Windows" si lo
-activaste, y borra los dos exe y `%APPDATA%\DesktopCompanions`.
+Para desinstalar: Configuración de Windows > Aplicaciones > Aplicaciones instaladas > Desktop
+Companions > Desinstalar. Tus ajustes y tu partida se conservan, salvo que confirmes borrarlos.
+
+El instalador aún no tiene firma Authenticode, así que SmartScreen avisa en la primera descarga.
+Comprueba en su lugar la firma de la versión como se describe en [docs/releasing.md](docs/releasing.md#verifying-a-download-yourself).
 
 ## Estado y limitaciones conocidas
 
 - Solo Windows.
-- Versión 0.1.0, todavía sin instalador.
 - Valores como el tiempo de desvanecimiento de las huellas, la velocidad al caminar o las
   probabilidades de los regalos solo están en `config.toml`, no en la ventana de ajustes.
 
