@@ -96,6 +96,8 @@ pub struct SettingsView {
     edit: Option<(Field, String)>,
     wardrobe_pet: usize,
     scroll: ScrollHandle,
+    /// Sekundentakt fuer die Fokus-Restzeit laeuft (nur solange Fokus-Reiter offen und Timer aktiv).
+    ticking: bool,
     /// Scroll-Werte der letzten Darstellung (Hoehe, Max, Offset), fuer die eigene Scrollleiste.
     last_scroll: (f32, f32, f32),
     _subs: Vec<Subscription>,
@@ -122,6 +124,7 @@ impl SettingsView {
             edit: None,
             wardrobe_pet: 0,
             scroll: ScrollHandle::new(),
+            ticking: false,
             last_scroll: (0.0, 0.0, 0.0),
             _subs: subs,
         }
@@ -350,6 +353,23 @@ impl SettingsView {
             Some(s) => self.sprite(s),
             None => self.placeholder(name, size),
         }
+    }
+
+    /// Einmal pro Sekunde neu zeichnen, solange der Fokus-Timer laeuft und sichtbar ist.
+    fn tick(&mut self, cx: &mut Context<Self>) {
+        if self.ticking {
+            return;
+        }
+        self.ticking = true;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+            this.update(cx, |this, cx| {
+                this.ticking = false;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     // ---------- Textfelder ----------
@@ -945,28 +965,45 @@ impl SettingsView {
 
     fn tab_focus(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mins = self.store.cfg.focus.default_minutes;
+        let left = self.store.cfg.focus.until_unix.map(|t| t - data::now_unix()).filter(|&l| l > 0);
+        let (clock, aria) = match left {
+            Some(l) => (format!("{:02}:{:02}", l / 60, l % 60), self.tf("ui.focus.running", &[("time", &format!("{}:{:02}", l / 60, l % 60))])),
+            None => (format!("{mins:02}:00"), format!("{mins} {}", self.t("ui.focus.minutes")).into()),
+        };
+        let mut row = self.opt_row().child(
+            div()
+                .id("focusmin")
+                .role(Role::Label)
+                .aria_label(aria)
+                .flex_1()
+                .text_size(px(44.)) // 44 px = 4 px je Font-Pixel, scharf
+                .text_color(c(if left.is_some() { GREEN } else { YELLOW }))
+                .child(clock),
+        );
+        if left.is_some() {
+            row = row.child(self.pbtn("fstop", self.t("ui.focus.stop").to_uppercase(), CORAL, cx, |this, _, _| {
+                this.store.edit_cfg(|c| c.focus.until_unix = None)
+            }));
+        } else {
+            row = row
+                .child(self.pbtn("fminus", "- 5", CORAL, cx, |this, _, _| {
+                    this.store.edit_cfg(|c| c.focus.default_minutes = c.focus.default_minutes.saturating_sub(5).max(5))
+                }).aria_label(self.t("ui.focus.less")))
+                .child(self.pbtn("fplus", "+ 5", CORAL, cx, |this, _, _| {
+                    this.store.edit_cfg(|c| c.focus.default_minutes = (c.focus.default_minutes + 5).min(600))
+                }).aria_label(self.t("ui.focus.more")))
+                .child(self.pbtn("fstart", self.t("ui.focus.start").to_uppercase(), GREEN, cx, |this, _, cx| {
+                    this.store.edit_cfg(|c| c.focus.until_unix = Some(data::now_unix() + c.focus.default_minutes as i64 * 60));
+                    this.tick(cx);
+                }));
+        }
         let focus = self
             .panel(self.t("ui.focus.box"))
-            .child(
-                self.opt_row()
-                    .child(
-                        div()
-                            .id("focusmin")
-                            .role(Role::Label)
-                            .aria_label(format!("{mins} {}", self.t("ui.focus.minutes")))
-                            .flex_1()
-                            .text_size(px(44.)) // 44 px = 4 px je Font-Pixel, scharf
-                            .text_color(c(YELLOW))
-                            .child(format!("{mins:02}:00")),
-                    )
-                    .child(self.pbtn("fminus", "- 5", CORAL, cx, |this, _, _| {
-                        this.store.edit_cfg(|c| c.focus.default_minutes = c.focus.default_minutes.saturating_sub(5).max(5))
-                    }).aria_label(self.t("ui.focus.less")))
-                    .child(self.pbtn("fplus", "+ 5", CORAL, cx, |this, _, _| {
-                        this.store.edit_cfg(|c| c.focus.default_minutes = (c.focus.default_minutes + 5).min(600))
-                    }).aria_label(self.t("ui.focus.more"))),
-            )
+            .child(row)
             .child(div().text_size(px(15.)).text_color(c(SOFT)).child(self.t("ui.focus.hint")));
+        if left.is_some() {
+            self.tick(cx);
+        }
 
         let mut alarms = self.panel(self.t("ui.focus.alarms"));
         let list = self.store.cfg.alarms.clone();

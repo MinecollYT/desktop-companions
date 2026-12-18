@@ -128,6 +128,9 @@ pub struct Weights {
 #[serde(default)]
 pub struct FocusCfg {
     pub default_minutes: u32,
+    /// Laufender Focus Mode bis zu diesem Zeitpunkt (Unix-Sekunden). None = aus.
+    /// Gesetzt von den Einstellungen (START/STOP), der Tierprozess liest es per Datei-Watch.
+    pub until_unix: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -269,7 +272,7 @@ impl Default for Weights {
 
 impl Default for FocusCfg {
     fn default() -> Self {
-        FocusCfg { default_minutes: 25 }
+        FocusCfg { default_minutes: 25, until_unix: None }
     }
 }
 
@@ -356,6 +359,18 @@ mod tests {
         assert!(c.mouse.pet);
         assert_eq!(c.weights, Weights::default());
         assert_eq!(c.gifts, GiftCfg::default());
+    }
+
+    #[test]
+    fn focus_until_roundtrip_and_old_files() {
+        // alte Dateien ohne das Feld: None
+        let c = Config::from_toml("[focus]\ndefault_minutes = 30\n").unwrap();
+        assert_eq!(c.focus.until_unix, None);
+        assert!(!c.to_toml().contains("until_unix"));
+        let mut c = Config::default();
+        c.focus.until_unix = Some(1_700_000_000);
+        let back = Config::from_toml(&c.to_toml()).unwrap();
+        assert_eq!(back.focus.until_unix, Some(1_700_000_000));
     }
 
     #[test]
