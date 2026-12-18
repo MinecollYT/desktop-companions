@@ -486,44 +486,57 @@ impl SettingsView {
 
     // ---------- Window ----------
 
-    fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let icon = self.sprites.animals_small.get("alien").cloned();
-        let ctl = |this: &Self, id: &'static str, txt: &'static str, aria: SharedString, area, cx: &mut Context<Self>| {
+    fn titlebar(&self, scale: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        let icon = self.sprites.app_icon.clone();
+        // The controls must NOT sit inside the drag area: gpui's Windows hit test returns the
+        // first registered control area under the cursor, and a parent registers before its
+        // children, so a Drag parent would answer HTCAPTION over X/_ and swallow the click
+        // in the native move loop.
+        let ctl = |this: &Self, id: &'static str, glyph: &'static [&'static str; 7], aria: SharedString, area, hover: (u32, u32), cx: &mut Context<Self>| {
             this.button(id, aria, cx, move |_, window, _| match area {
                 WindowControlArea::Close => window.remove_window(),
                 _ => window.minimize_window(),
             })
+            .group(id)
             .window_control_area(area)
-            .w(px(28.))
-            .h(px(22.))
+            .size(px(32.))
+            .flex_none()
             .flex()
             .items_center()
             .justify_center()
             .border_2()
             .border_color(c(BG))
-            .font_family(SILK)
-            .text_size(px(16.))
-            .child(txt)
+            .hover(move |s| s.bg(c(hover.0)).border_color(c(BLACK)))
+            .active(|s| s.bg(c(BLACK)).border_color(c(BLACK)))
+            .child(pixel_glyph(id, glyph, scale, hover.1))
         };
         div()
             .id("titlebar")
-            .window_control_area(WindowControlArea::Drag)
-            .h(px(34.))
+            .h(px(40.))
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(8.))
-            .pl(px(10.))
-            .pr(px(6.))
+            .gap(px(4.))
+            .pr(px(4.))
             .bg(c(YELLOW))
             .text_color(c(BG))
             .border_b_4()
             .border_color(c(BLACK))
-            .children(icon.map(|s| img(s.img.clone()).w(px(24.)).h(px(24.)).into_any_element()))
-            .child(div().font_family(SILK).text_size(px(16.)).child(self.t("ui.window_title").to_uppercase()))
-            .child(div().flex_1())
-            .child(ctl(self, "min", "_", self.t("ui.minimize"), WindowControlArea::Min, cx))
-            .child(ctl(self, "close", "X", self.t("ui.close"), WindowControlArea::Close, cx))
+            .child(
+                div()
+                    .id("titlebar-drag")
+                    .window_control_area(WindowControlArea::Drag)
+                    .flex_1()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .pl(px(6.))
+                    .children(icon.map(|s| img(s.img.clone()).w(s.w).h(s.h).flex_none().into_any_element()))
+                    .child(div().font_family(SILK).text_size(px(16.)).child(self.t("ui.window_title").to_uppercase())),
+            )
+            .child(ctl(self, "min", &GLYPH_MIN, self.t("ui.minimize"), WindowControlArea::Min, (BG, YELLOW), cx))
+            .child(ctl(self, "close", &GLYPH_CLOSE, self.t("ui.close"), WindowControlArea::Close, (CORAL, BLACK), cx))
     }
 
     fn nav(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1364,7 +1377,7 @@ impl Render for SettingsView {
             .line_height(px(22.))
             .border_4()
             .border_color(c(BLACK))
-            .child(self.titlebar(cx))
+            .child(self.titlebar(window.scale_factor(), cx))
             .child(
                 div()
                     .flex()
@@ -1400,4 +1413,31 @@ impl Render for SettingsView {
                     ),
             )
     }
+}
+
+/// 7x7 pixel glyphs for the window controls (odd size, so the centre is an exact pixel).
+const GLYPH_CLOSE: [&str; 7] = ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"];
+const GLYPH_MIN: [&str; 7] = [".......", ".......", ".......", ".......", ".......", "#######", "......."];
+
+/// Draws a pixel glyph from quads. One glyph pixel is a whole number of device pixels
+/// (about 2 logical px), so the strokes stay crisp at any scale factor. Colors follow the
+/// parent button's group: BG normally, `hover_fg` on hover, YELLOW while pressed.
+fn pixel_glyph(group: &'static str, rows: &'static [&'static str; 7], scale: f32, hover_fg: u32) -> Div {
+    let unit = px((2.0 * scale).round().max(1.0) / scale);
+    let mut g = div().flex_none().flex().flex_col();
+    for (y, row) in rows.iter().enumerate() {
+        let mut r = div().flex().flex_none();
+        for (x, ch) in row.chars().enumerate() {
+            let mut p = div().id((group, y * 7 + x)).size(unit).flex_none();
+            if ch == '#' {
+                p = p
+                    .bg(c(BG))
+                    .group_hover(group, move |s| s.bg(c(hover_fg)))
+                    .group_active(group, |s| s.bg(c(YELLOW)));
+            }
+            r = r.child(p);
+        }
+        g = g.child(r);
+    }
+    g
 }

@@ -24,6 +24,8 @@ pub struct Sprites {
     pub animals_small: HashMap<String, Sprite>,
     /// Item ID -> image (missing if there is no artwork yet)
     pub items: HashMap<String, Sprite>,
+    /// App icon (monitor cat) for the title bar
+    pub app_icon: Option<Sprite>,
 }
 
 /// Asset folder: next to the exe, otherwise the folder in the repo (development).
@@ -82,6 +84,28 @@ impl Sprites {
                 s.items.insert(it.id.clone(), upscale(&img, 48.0, scale));
             }
         }
+        s.app_icon = app_icon(scale);
         s
     }
+}
+
+/// PNG entry of the given edge length from an ICO file (all entries are PNG-compressed).
+fn ico_png(ico: &[u8], size: u8) -> Option<&[u8]> {
+    let n = u16::from_le_bytes(ico.get(4..6)?.try_into().ok()?) as usize;
+    (0..n).find_map(|i| {
+        let e = ico.get(6 + 16 * i..22 + 16 * i)?;
+        let len = u32::from_le_bytes(e[8..12].try_into().ok()?) as usize;
+        let off = u32::from_le_bytes(e[12..16].try_into().ok()?) as usize;
+        (e[0] == size).then(|| ico.get(off..off + len)).flatten()
+    })
+}
+
+/// Title bar icon: the largest multiple of 16 device px that fits 32 logical px; the hand-drawn
+/// 32 px entry when the size is a multiple of 32, otherwise the 16 px entry, scaled by an integer.
+fn app_icon(scale: f32) -> Option<Sprite> {
+    const ICO: &[u8] = include_bytes!("../../../assets/icon/app.ico");
+    let device = ((32.0 * scale / 16.0).floor().max(1.0) as u32) * 16;
+    let src = if device.is_multiple_of(32) { 32 } else { 16 };
+    let img = image::load_from_memory(ico_png(ICO, src)?).ok()?.into_rgba8();
+    Some(upscale(&img, device as f32 / scale, scale))
 }
