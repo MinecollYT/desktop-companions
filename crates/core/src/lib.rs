@@ -3,6 +3,9 @@
 //! Keine Win32-Abhaengigkeit. Zeit, Eingaben und Umgebung (Segmente) werden
 //! von aussen uebergeben, Ausgaben sind reine Daten (Aktionen).
 
+// Tests bauen Configs bewusst per Default + Feldzuweisung.
+#![cfg_attr(test, allow(clippy::field_reassign_with_default))]
+
 pub mod behavior;
 pub mod collect;
 pub mod config;

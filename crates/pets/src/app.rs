@@ -809,14 +809,19 @@ impl App {
     }
 
     fn spawn_gift(&mut self) {
-        if self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift)) || self.pets.is_empty() {
+        if self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift)) {
+            return;
+        }
+        // Geschenk erscheint neben einem Tier, das auf dem Boden steht (sonst spaeter erneut)
+        let ground: Vec<usize> = (0..self.pets.len()).filter(|&i| self.pets[i].pet.body.on_ground() && !self.pets[i].hidden).collect();
+        if ground.is_empty() {
             return;
         }
         const GIFT: [&str; 12] = [
             "...rr..rr...", "....rrrr....", "rrrrrrrrrrrr", "bbbbbrrbbbbb", "bbbbbrrbbbbb", "bbbbbrrbbbbb", //
             ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.",
         ];
-        let i = self.rng.below(self.pets.len());
+        let i = ground[self.rng.below(ground.len())];
         let s = self.pets[i].scale.max(1) as i32;
         let (w, h) = (12 * s, 12 * s);
         let mut win = Layered::new(&self.class, w, h, false);
@@ -996,7 +1001,8 @@ impl App {
         let gift_shown = self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift));
         if !gift_shown {
             self.save.gift_ready(now as i64, &self.cfg.gifts);
-            next = next.min(self.save.next_gift_at as f64);
+            // Ueberfaellig (kein Tier am Boden): in 3 s erneut versuchen
+            next = next.min((self.save.next_gift_at as f64).max(now + 3.0));
         }
         let ms = ((next - now) * 1000.0).clamp(500.0, 6.0 * 3600.0 * 1000.0) as u32;
         unsafe { SetTimer(self.main, T_SCHED, ms, None) };
