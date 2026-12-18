@@ -107,6 +107,10 @@ pub struct PetRt {
     last_state: Option<State>,
     /// Tippen kommt pro Tier leicht verzoegert an (nicht alle im selben Frame).
     typing_at: Option<Instant>,
+    /// Letztes eigenes Update (ruhende Tiere werden nicht jeden Tick gerechnet).
+    last_tick: Instant,
+    /// Ruht das Tier, wird es erst ab hier wieder gerechnet (naechster Frame/Entscheidung, max 500 ms).
+    due: Instant,
 }
 
 impl PetRt {
@@ -211,6 +215,53 @@ pub struct App {
     /// Zustandswechsel-Log (nur mit DESKTOP_COMPANIONS_LOG=1), fuer Tests.
     state_log: Option<std::fs::File>,
     started: Instant,
+    prof: Option<Prof>,
+    /// Gesammelte Fensterverschiebungen eines Ticks (BeginDeferWindowPos), null = sofort.
+    defer: *mut core::ffi::c_void,
+}
+
+/// Zeitmessung pro Phase (nur mit DESKTOP_COMPANIONS_PROF=1), alle 10 s eine Zeile in prof.log.
+#[derive(Default)]
+struct Prof {
+    ticks: u64,
+    total: f64,
+    max: f64,
+    behavior: f64,
+    render: f64,
+    composed: u64,
+    fx: f64,
+    scan: f64,
+    since: Option<Instant>,
+    file: Option<std::fs::File>,
+}
+
+impl Prof {
+    fn dump(&mut self, pets: usize) {
+        use std::io::Write;
+        let since = *self.since.get_or_insert_with(Instant::now);
+        if since.elapsed().as_secs_f64() < 10.0 || self.ticks == 0 {
+            return;
+        }
+        let n = self.ticks as f64;
+        let secs = since.elapsed().as_secs_f64();
+        if let Some(f) = &mut self.file {
+            let _ = writeln!(
+                f,
+                "pets={pets} ticks/s={:.1} tick_avg_us={:.0} tick_max_us={:.0} behavior_us={:.0} render_us={:.0} composes/s={:.0} fx_us={:.0} scan_us={:.0} busy%={:.2}",
+                n / secs,
+                self.total / n * 1e6,
+                self.max * 1e6,
+                self.behavior / n * 1e6,
+                self.render / n * 1e6,
+                self.composed as f64 / secs,
+                self.fx / n * 1e6,
+                self.scan / n * 1e6,
+                self.total / secs * 100.0
+            );
+        }
+        let file = self.file.take();
+        *self = Prof { file, since: Some(Instant::now()), ..Prof::default() };
+    }
 }
 
 fn is_moving_state(s: State) -> bool {
@@ -233,10 +284,32 @@ fn eff_scale(cfg: &Config, dpi: u32) -> u32 {
     ((cfg.scale * dpi as f32 / 96.0).round() as u32).clamp(1, 32)
 }
 
-fn anim_frames(def: &AnimalDef, sheet: &Sheet, anim: &str) -> (u32, AnimDef) {
-    let a = def.anim(anim).cloned().unwrap_or_default();
-    let (row, frames) = sheet.frames_in(a.row, a.frames);
-    (row, AnimDef { frames, ..a })
+/// Zeitdaten einer Animation (ohne Anker; Kopie ohne Allokation im Frame-Pfad).
+#[derive(Clone, Copy)]
+struct AnimInfo {
+    frames: u32,
+    fps: f32,
+    looped: bool,
+}
+
+impl AnimInfo {
+    fn frame_at(&self, t: f32) -> u32 {
+        let n = self.frames.max(1);
+        let f = (t.max(0.0) * self.fps.max(0.0)) as u32;
+        if self.looped { f % n } else { f.min(n - 1) }
+    }
+}
+
+fn anim_frames(def: &AnimalDef, sheet: &Sheet, anim: &str) -> (u32, AnimInfo) {
+    let (row, frames, fps, looped) = match def.anim(anim) {
+        Some(a) => (a.row, a.frames, a.fps, a.looped),
+        None => {
+            let d = AnimDef::default();
+            (d.row, d.frames, d.fps, d.looped)
+        }
+    };
+    let (row, frames) = sheet.frames_in(row, frames);
+    (row, AnimInfo { frames, fps, looped })
 }
 
 impl App {
@@ -309,6 +382,10 @@ impl App {
             state_log: std::env::var_os("DESKTOP_COMPANIONS_LOG")
                 .and_then(|_| std::fs::File::create(paths::app_dir().join("states.log")).ok()),
             started: Instant::now(),
+            prof: std::env::var_os("DESKTOP_COMPANIONS_PROF")
+                .and_then(|_| std::fs::File::create(paths::app_dir().join("prof.log")).ok())
+                .map(|f| Prof { file: Some(f), ..Prof::default() }),
+            defer: std::ptr::null_mut(),
         };
         app.refresh_monitors_raw(&cfg);
         app.apply_config(cfg, cfg_text, true);
@@ -596,6 +673,8 @@ impl App {
                 phase_anim: companion_core::Anim::Idle,
                 last_state: None,
                 typing_at: None,
+                last_tick: Instant::now(),
+                due: Instant::now(),
             };
             if i < self.pets.len() {
                 self.pets[i] = rt;
@@ -809,7 +888,7 @@ impl App {
         let y = p.pet.body.y.round() as i32 - if flip { (pad + foot) * si } else { (pad + fs - foot) * si };
         let key = (row, col, mirror, flip, s, p.layers_ver);
         if p.drawn == Some(key) {
-            p.win.move_to(x, y);
+            self.defer = p.win.defer_move(self.defer, x, y);
             return;
         }
         let vi = view_index(def.view(anim));
@@ -874,7 +953,6 @@ impl App {
 
     pub fn tick(&mut self) -> bool {
         let now = Instant::now();
-        let dt = now.duration_since(self.last_update).as_secs_f32();
         self.last_update = now;
         let hold = self.cfg.hold_esc_quit_secs;
         if hold > 0.0 && self.esc.tick().as_secs_f32() >= hold {
@@ -884,14 +962,30 @@ impl App {
             self.set_tick(if hold > 0.0 { STILL_MS } else { 0 });
             return true;
         }
-        if self.surf_dirty {
+        let t0 = self.prof.is_some().then(Instant::now);
+        let rescanned = self.surf_dirty;
+        if rescanned {
             self.rescan();
+        }
+        if let (Some(pr), Some(t0)) = (&mut self.prof, t0) {
+            pr.scan += t0.elapsed().as_secs_f64();
         }
         let act = self.input.poll();
         let (cx, cy) = desktop::cursor_pos();
         let focus = self.focus.active(unix_now());
         let idle_secs = act.idle_ms as f32 / 1000.0;
+        let gravity = self.cfg.movement.gravity;
+        let all_due = rescanned || act.typing;
+        self.defer = unsafe { BeginDeferWindowPos(self.pets.len() as i32) };
         for i in 0..self.pets.len() {
+            {
+                // Ruhende Tiere (keine Bewegung, keine Maus) erst zum naechsten Animationsframe oder
+                // zur naechsten eigenen Entscheidung rechnen, nicht in jedem 30-fps-Tick.
+                let p = &self.pets[i];
+                if !all_due && now < p.due && !Self::pet_active(p, gravity) && p.typing_at.is_none_or(|t| t > now) {
+                    continue;
+                }
+            }
             self.nearby.clear();
             for (j, o) in self.pets.iter().enumerate() {
                 if j != i {
@@ -899,6 +993,8 @@ impl App {
                 }
             }
             let p = &mut self.pets[i];
+            let dt = now.duration_since(p.last_tick).as_secs_f32();
+            p.last_tick = now;
             let mouse = match &p.drag {
                 Some(d) if d.moved && p.pet.state == State::Held => {
                     p.mouse.pop_front().or(Some(MouseEvent::GrabMove { x: (cx - d.off.0) as f32, y: (cy - d.off.1) as f32 }))
@@ -924,7 +1020,11 @@ impl App {
                 segments: &self.segs,
             };
             self.actions.clear();
+            let tb = t0.map(|_| Instant::now());
             p.pet.update(&inp, &self.cfgs[ci], &mut p.rng, &mut self.actions);
+            if let (Some(pr), Some(tb)) = (&mut self.prof, tb) {
+                pr.behavior += tb.elapsed().as_secs_f64();
+            }
             if p.last_state != Some(p.pet.state) {
                 p.last_state = Some(p.pet.state);
                 // Dauer pro Tier +-30 %, Halten/Fallen ausgenommen
@@ -943,8 +1043,24 @@ impl App {
             }
             let id = p.pet.id;
             self.pending.extend(self.actions.iter().map(|a| (id, *a)));
+            let tr = t0.map(|_| Instant::now());
+            let before = self.pets[i].drawn;
             self.render(i);
+            if let (Some(pr), Some(tr)) = (&mut self.prof, tr) {
+                pr.render += tr.elapsed().as_secs_f64();
+                pr.composed += (self.pets[i].drawn != before) as u64;
+            }
+            let tf = t0.map(|_| Instant::now());
             self.check_contact(i, focus);
+            if let (Some(pr), Some(tf)) = (&mut self.prof, tf) {
+                pr.fx += tf.elapsed().as_secs_f64();
+            }
+            let ms = self.pet_wait_ms(i);
+            self.pets[i].due = now + std::time::Duration::from_millis(ms as u64);
+        }
+        if !self.defer.is_null() {
+            unsafe { EndDeferWindowPos(self.defer) };
+            self.defer = std::ptr::null_mut();
         }
         let pending = std::mem::take(&mut self.pending);
         for &(id, a) in &pending {
@@ -955,6 +1071,13 @@ impl App {
         self.animate_toys();
         let next = self.next_interval();
         self.set_tick(next);
+        if let (Some(pr), Some(t0)) = (&mut self.prof, t0) {
+            let d = t0.elapsed().as_secs_f64();
+            pr.ticks += 1;
+            pr.total += d;
+            pr.max = pr.max.max(d);
+            pr.dump(self.pets.len());
+        }
         true
     }
 
@@ -985,12 +1108,26 @@ impl App {
         let foot = p.foot.clone();
         let (x, edge, facing, s) = (p.pet.body.x, p.pet.body.y.round() as i32, p.pet.facing, p.scale.max(1) as i32);
         self.fx.step(StepArgs { foot: &foot, x, edge, facing, s, side, last_var: &mut p.foot_var, run });
-        self.fx_tick();
+        self.fx_soon();
+    }
+
+    /// Neue Effekte: beim naechsten Effekt-Takt zeichnen (alle Schritte eines Ticks gebuendelt).
+    fn fx_soon(&mut self) {
+        if self.fx_ms != fx::FLY_MS {
+            unsafe { SetTimer(self.main, T_FX, fx::FLY_MS, None) };
+            self.fx_ms = fx::FLY_MS;
+        }
     }
 
     /// Effekte jetzt zeichnen und den Effekt-Timer setzen (aus, wenn nichts mehr lebt).
     pub fn fx_tick(&mut self) {
+        let t0 = self.prof.is_some().then(Instant::now);
         let next = self.fx.update(&self.class);
+        if let (Some(pr), Some(t0)) = (&mut self.prof, t0) {
+            let d = t0.elapsed().as_secs_f64();
+            pr.fx += d;
+            pr.total += d;
+        }
         if std::mem::take(&mut self.fx.raised) {
             // Effekt-Fenster unter die Tiere legen (Partikel fliegen hinter dem Tier)
             for p in &self.pets {
@@ -1010,40 +1147,52 @@ impl App {
         }
     }
 
+    /// Bewegt sich das Tier oder wartet eine Eingabe (dann jeden Tick rechnen)?
+    fn pet_active(p: &PetRt, gravity: bool) -> bool {
+        let b = &p.pet.body;
+        b.vx != 0.0
+            || b.vy != 0.0
+            || (b.in_air() && gravity && !p.hidden)
+            || is_moving_state(p.pet.state)
+            || p.drag.is_some()
+            || !p.mouse.is_empty()
+    }
+
+    /// Wartezeit eines ruhenden Tiers bis zum naechsten Animationsframe, eigener Entscheidung oder
+    /// verzoegertem Tippen (hoechstens STILL_MS).
+    fn pet_wait_ms(&self, i: usize) -> u32 {
+        let p = &self.pets[i];
+        let mut ms = STILL_MS;
+        if let Some(t) = p.typing_at {
+            ms = ms.min(t.saturating_duration_since(Instant::now()).as_millis() as u32 + 1);
+        }
+        let left = p.pet.timer_left();
+        if left.is_finite() && left < STILL_MS as f32 / 1000.0 {
+            ms = ms.min((left.max(0.0) * 1000.0).ceil() as u32 + 1);
+        }
+        if !p.hidden
+            && let Some(def) = self.catalog.animal(&p.animal)
+        {
+            let (_, ad) = anim_frames(def, &p.sheet, p.pet.anim.as_str());
+            let t = p.anim_t(ad.looped);
+            let done = !ad.looped && ad.frame_at(t) + 1 >= ad.frames;
+            if ad.frames > 1 && ad.fps > 0.0 && !done {
+                let next = ((t * ad.fps).floor() + 1.0) / ad.fps - t;
+                ms = ms.min((next * 1000.0).ceil() as u32 + 1);
+            }
+        }
+        ms
+    }
+
     fn next_interval(&self) -> u32 {
         let gravity = self.cfg.movement.gravity;
+        let now = Instant::now();
         let mut ms = STILL_MS;
         for p in &self.pets {
-            let b = &p.pet.body;
-            let moving = b.vx != 0.0
-                || b.vy != 0.0
-                || (b.in_air() && gravity && !p.hidden)
-                || is_moving_state(p.pet.state)
-                || p.drag.is_some()
-                || !p.mouse.is_empty();
-            if moving {
+            if Self::pet_active(p, gravity) {
                 return ACTIVE_MS;
             }
-            if let Some(t) = p.typing_at {
-                ms = ms.min(t.saturating_duration_since(Instant::now()).as_millis() as u32 + 1);
-            }
-            // genau zur eigenen naechsten Entscheidung aufwachen (nicht auf den 500-ms-Takt)
-            let left = p.pet.timer_left();
-            if left.is_finite() && left < STILL_MS as f32 / 1000.0 {
-                ms = ms.min((left.max(0.0) * 1000.0).ceil() as u32 + 1);
-            }
-            if p.hidden {
-                continue;
-            }
-            if let Some(def) = self.catalog.animal(&p.animal) {
-                let (_, ad) = anim_frames(def, &p.sheet, p.pet.anim.as_str());
-                let t = p.anim_t(ad.looped);
-                let done = !ad.looped && ad.frame_at(t) + 1 >= ad.frames;
-                if ad.frames > 1 && ad.fps > 0.0 && !done {
-                    let next = ((t * ad.fps).floor() + 1.0) / ad.fps - t;
-                    ms = ms.min((next * 1000.0).ceil() as u32 + 1);
-                }
-            }
+            ms = ms.min(p.due.saturating_duration_since(now).as_millis() as u32 + 1);
         }
         ms.max(ACTIVE_MS)
     }
@@ -1062,7 +1211,7 @@ impl App {
                     let foot = p.foot.clone();
                     let s = p.scale.max(1) as i32;
                     self.fx.land(&foot, x, y.round() as i32, s);
-                    self.fx_tick();
+                    self.fx_soon();
                 }
             }
             Action::MoveWindow { window, dx, .. } => {
@@ -1152,7 +1301,7 @@ impl App {
             p.foot_side ^= 1;
             self.fx.step(StepArgs { foot: &foot, x, edge, facing, s, side, last_var: &mut p.foot_var, run: false });
         }
-        self.fx_tick();
+        self.fx_soon();
     }
 
     fn text_box<'a>(&self, text: &'a str, note: bool, s: u32) -> TextBox<'a> {

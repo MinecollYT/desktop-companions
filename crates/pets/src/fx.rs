@@ -137,6 +137,10 @@ struct Layer {
     smax: i32,
     stamps: Vec<Stamp>,
     parts: Vec<Particle>,
+    /// Zwischenspeicher der Abdruecke (nur alle FADE_MS neu), Partikel kommen pro Frame darueber.
+    base: Vec<u32>,
+    base_t: f32,
+    base_dirty: bool,
 }
 
 /// Pixel-Hash fuer die Ausfrans-Schwelle (0..1).
@@ -160,6 +164,7 @@ fn scale_alpha(c: u32, k: f32) -> u32 {
 
 impl Layer {
     fn push_stamp(&mut self, st: Stamp) {
+        self.base_dirty = true;
         if self.stamps.len() >= MAX_STAMPS {
             self.stamps.remove(0);
         }
@@ -177,6 +182,7 @@ impl Layer {
     fn reserve(&mut self, x0: i32, x1: i32, s: i32) {
         let pad = 24 * s;
         let (a, b) = ((x0 - pad).div_euclid(GRID) * GRID, (x1 + pad + GRID - 1).div_euclid(GRID) * GRID);
+        let old = (self.x0, self.x1, self.smax);
         if self.stamps.is_empty() && self.parts.is_empty() {
             self.x0 = a;
             self.x1 = b;
@@ -185,14 +191,49 @@ impl Layer {
             self.x1 = self.x1.max(b);
         }
         self.smax = self.smax.max(s);
+        self.base_dirty |= old != (self.x0, self.x1, self.smax);
     }
 
     /// Effekte zur Zeit t in `buf` (Breite x1-x0, Hoehe height) zeichnen.
+    #[cfg(test)]
     fn draw(&self, t: f32, buf: &mut [u32]) {
+        buf.fill(0);
+        self.draw_stamps(t, buf);
+        self.draw_parts(t, buf);
+    }
+
+    /// Abdruecke in den Zwischenspeicher, falls faellig (neu, Groesse geaendert, Ausfrans-Takt).
+    fn refresh_base(&mut self, t: f32) {
+        let n = ((self.x1 - self.x0) * self.height()) as usize;
+        if !self.base_dirty && self.base.len() == n && t - self.base_t < FADE_MS as f32 / 1000.0 {
+            return;
+        }
+        let mut base = std::mem::take(&mut self.base);
+        base.clear();
+        base.resize(n, 0);
+        self.draw_stamps(t, &mut base);
+        self.base = base;
+        self.base_t = t;
+        self.base_dirty = false;
+    }
+
+    fn put_fn<'a>(&self, buf: &'a mut [u32]) -> impl FnMut(i32, i32, u32) + 'a {
+        let w = self.x1 - self.x0;
+        let h = self.height();
+        let (x0, top) = (self.x0, self.top());
+        move |x: i32, y: i32, c: u32| {
+            let (lx, ly) = (x - x0, y - top);
+            if lx >= 0 && ly >= 0 && lx < w && ly < h {
+                let i = (ly * w + lx) as usize;
+                buf[i] = over(buf[i], c);
+            }
+        }
+    }
+
+    fn draw_stamps(&self, t: f32, buf: &mut [u32]) {
         let w = self.x1 - self.x0;
         let h = self.height();
         let top = self.top();
-        buf.fill(0);
         let mut put = |x: i32, y: i32, c: u32| {
             let (lx, ly) = (x - self.x0, y - top);
             if lx >= 0 && ly >= 0 && lx < w && ly < h {
@@ -235,6 +276,10 @@ impl Layer {
                 }
             }
         }
+    }
+
+    fn draw_parts(&self, t: f32, buf: &mut [u32]) {
+        let mut put = self.put_fn(buf);
         for p in &self.parts {
             let Some(a) = p.alpha(t) else { continue };
             let mut a = a;
@@ -267,7 +312,9 @@ impl Layer {
 
     /// Physik bis t, Tote entfernen. Rueckgabe: fliegt noch etwas?
     fn advance(&mut self, t: f32, dt: f32) -> bool {
+        let n = self.stamps.len();
         self.stamps.retain(|s| t - s.born < s.life);
+        self.base_dirty |= n != self.stamps.len();
         let mut flying = false;
         for p in &mut self.parts {
             if p.rest_at.is_some() {
@@ -334,7 +381,7 @@ impl Fx {
         match layers.iter().position(|l| l.edge == edge) {
             Some(i) => &mut layers[i],
             None => {
-                layers.push(Layer { edge, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new() });
+                layers.push(Layer { edge, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new(), base: Vec::new(), base_t: 0.0, base_dirty: true });
                 layers.last_mut().unwrap()
             }
         }
@@ -525,7 +572,10 @@ impl Fx {
                 Layered::new(class, w, h, true)
             });
             win.resize(w, h);
-            l.draw(t, win.buf());
+            l.refresh_base(t);
+            let buf = win.buf();
+            buf.copy_from_slice(&l.base);
+            l.draw_parts(t, buf);
             win.present(l.x0, l.top(), 255);
             l.win = Some(win);
             true
@@ -575,7 +625,7 @@ mod tests {
     }
 
     fn layer() -> Layer {
-        Layer { edge: 100, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new() }
+        Layer { edge: 100, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new(), base: Vec::new(), base_t: 0.0, base_dirty: true }
     }
 
     #[test]

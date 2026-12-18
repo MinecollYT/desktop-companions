@@ -97,6 +97,26 @@ impl Layered {
         }
     }
 
+    /// Verschieben in einen DeferWindowPos-Block (`hdwp` null = sofort). Liefert den neuen Block.
+    pub fn defer_move(&mut self, hdwp: HDWP, x: i32, y: i32) -> HDWP {
+        if self.pos == (x, y) {
+            return hdwp;
+        }
+        self.pos = (x, y);
+        let flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+        unsafe {
+            if hdwp.is_null() {
+                SetWindowPos(self.hwnd, null_mut(), x, y, 0, 0, flags);
+                return hdwp;
+            }
+            let h = DeferWindowPos(hdwp, self.hwnd, null_mut(), x, y, 0, 0, flags);
+            if h.is_null() {
+                SetWindowPos(self.hwnd, null_mut(), x, y, 0, 0, flags);
+            }
+            h
+        }
+    }
+
     pub fn show(&mut self, on: bool) {
         if self.visible != on {
             unsafe { ShowWindow(self.hwnd, if on { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
