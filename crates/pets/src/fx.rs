@@ -1,13 +1,12 @@
-//! Fussspuren und Partikel: alle Effekte einer Kante (gleiche Boden-y) in EINEM Layered Window.
+//! Footprints and particles: all effects of one edge (same ground y) in ONE layered window.
 //!
-//! - Abdruecke liegen direkt auf der Kante (2-4 px hoch), wechseln linker/rechter Fuss, variieren
-//!   Deckkraft, Versatz, Anschnitt und Schmierer und verblassen ausfransend (pixelweise per
-//!   Zufallsschwelle statt gleichmaessigem Alpha).
-//! - Partikel spritzen beim Aufsetzen hoch, fallen mit Schwerkraft, bleiben kurz auf der Kante liegen.
-//! - Ein Fenster pro Kante existiert nur, solange dort Effekte leben. Takt: 30 fps solange Partikel
-//!   fliegen, sonst 5 Hz fuers Ausfransen, ohne Effekte kein Timer.
+//! - Prints sit directly on the edge (2-4 px high), alternate left/right foot, vary opacity, offset,
+//!   cut-off and smears, and fade by fraying (per-pixel random threshold instead of uniform alpha).
+//! - Particles splash up on foot contact, fall with gravity and rest briefly on the edge.
+//! - One window per edge exists only while effects live there. Rate: 30 fps while particles fly,
+//!   otherwise 5 Hz for fraying, no timer without effects.
 //!
-//! Rasterisierung (`Layer::draw`) ist plattformunabhaengig und getestet.
+//! Rasterization (`Layer::draw`) is platform independent and tested.
 
 use std::rc::Rc;
 
@@ -16,28 +15,28 @@ use companion_core::{ParticleKind, Rng};
 use crate::gfx::{Image, over, premul};
 use crate::layered::Layered;
 
-/// Partikel-Takt (fliegend) und Ausfrans-Takt (nur liegende Effekte), in ms.
+/// Particle rate (flying) and fray rate (only resting effects), in ms.
 pub const FLY_MS: u32 = 33;
 pub const FADE_MS: u32 = 200;
 
-/// Hoehe des Fensters ueber/unter der Kante in Sprite-Pixeln (Partikel fliegen bis ~14 px hoch).
+/// Window height above/below the edge in sprite pixels (particles fly up to ~14 px).
 const UP: i32 = 18;
 const DOWN: i32 = 6;
-/// Raster fuer die Fensterbreite (weniger Neuanlagen der DIB beim Laufen).
+/// Grid for the window width (fewer DIB reallocations while walking).
 const GRID: i32 = 64;
-/// Harte Obergrenzen pro Kante (aelteste werden verworfen), unabhaengig von Mod-Werten.
+/// Hard limits per edge (oldest are dropped), independent of mod values.
 const MAX_PARTS: usize = 256;
 const MAX_STAMPS: usize = 512;
 
-/// Abdruck-Satz eines Tiers (aus `FootprintDef`, einmal pro Tierart aufgeloest).
+/// Print set of an animal (from `FootprintDef`, resolved once per species).
 pub struct FootFx {
     pub sprites: Vec<Rc<Image>>,
-    /// Neues Format (einzelne flache Fuesse) statt altem Ganz-Abdruck.
+    /// New format (single flat feet) instead of the old whole print.
     pub single: bool,
     pub trail: bool,
     pub spacing: f32,
     pub parts: Option<PartSpec>,
-    /// Tropfen unter der Schleimspur (aus der dicksten Kachel).
+    /// Drip below the slime trail (from the thickest tile).
     pub drip: Option<Rc<Image>>,
 }
 
@@ -48,14 +47,14 @@ pub struct PartSpec {
     pub count: u32,
 }
 
-/// Flugverhalten je Art (Sprite-Pixel, Sekunden).
+/// Flight behavior per kind (sprite pixels, seconds).
 struct Params {
     vy: (f32, f32),
     vx: f32,
     grav: f32,
-    /// Liegezeit auf der Kante (0 = verschwindet beim Aufprall).
+    /// Rest time on the edge (0 = vanishes on impact).
     rest: f32,
-    /// Hoechste Flugzeit (Staub/Funken verblassen in der Luft).
+    /// Maximum flight time (dust/sparks fade in the air).
     air: f32,
     size: (i32, i32),
     glow: bool,
@@ -77,18 +76,18 @@ fn params(k: ParticleKind) -> Params {
 
 struct Stamp {
     img: Rc<Image>,
-    /// links oben, Bildschirm-Pixel
+    /// top left, screen pixels
     x: i32,
     y: i32,
     s: i32,
     mirror: bool,
     flip: bool,
     alpha: f32,
-    /// Spalten, die links/rechts (im Sprite) weggelassen werden, oberste Zeile weg.
+    /// Columns dropped left/right (in the sprite), top row dropped.
     cut_l: u32,
     cut_r: u32,
     cut_top: bool,
-    /// Schmierer: Kopien in Sprite-Pixeln nach hinten (Vorzeichen = Richtung).
+    /// Smear: copies in sprite pixels backwards (sign = direction).
     smear: i32,
     seed: u32,
     born: f32,
@@ -97,7 +96,7 @@ struct Stamp {
 
 struct Particle {
     x: f32,
-    /// Unterkante
+    /// bottom edge
     y: f32,
     vx: f32,
     vy: f32,
@@ -111,7 +110,7 @@ struct Particle {
 }
 
 impl Particle {
-    /// Deckkraft 0..1 zur Zeit t, None = tot.
+    /// Opacity 0..1 at time t, None = dead.
     fn alpha(&self, t: f32) -> Option<f32> {
         let age = t - self.born;
         match self.rest_at {
@@ -120,30 +119,55 @@ impl Particle {
                 (k < 1.0).then_some(if k < 0.5 { 1.0 } else { 1.0 - (k - 0.5) * 2.0 })
             }
             None if age >= self.p.air => None,
-            // Staub/Funken verblassen in der Luft
+            // dust/sparks fade in the air
             None if self.p.grav < 100.0 => Some(1.0 - age / self.p.air),
             None => Some(1.0),
         }
     }
 }
 
-/// Alle Effekte einer Kante.
+/// All effects of one edge.
 struct Layer {
     edge: i32,
     win: Option<Layered>,
-    /// Fensterrechteck (Bildschirm)
+    /// window rectangle (screen)
     x0: i32,
     x1: i32,
     smax: i32,
     stamps: Vec<Stamp>,
     parts: Vec<Particle>,
-    /// Zwischenspeicher der Abdruecke (nur alle FADE_MS neu), Partikel kommen pro Frame darueber.
+    /// Cached prints (redrawn every FADE_MS only), particles are drawn over it per frame.
     base: Vec<u32>,
     base_t: f32,
     base_dirty: bool,
+    /// Ground at the edge is dark (sampled once on creation): brighter prints and particles,
+    /// prints get a subtle light rim on top.
+    dark: bool,
 }
 
-/// Pixel-Hash fuer die Ausfrans-Schwelle (0..1).
+/// Lighten a premultiplied color towards white (k = 0..1), alpha unchanged.
+#[inline]
+fn lighten(c: u32, k: f32) -> u32 {
+    let a = c >> 24;
+    let k = (k.clamp(0.0, 1.0) * 256.0) as u32;
+    let ch = |sh: u32| {
+        let v = (c >> sh) & 0xFF;
+        (v + ((a.saturating_sub(v) * k) >> 8)).min(a) << sh
+    };
+    (a << 24) | ch(16) | ch(8) | ch(0)
+}
+
+/// Raise the opacity of a premultiplied color by factor f (all channels scale together).
+#[inline]
+fn boost(c: u32, f: f32) -> u32 {
+    let ch = |sh: u32| ((((c >> sh) & 0xFF) as f32 * f).min(255.0) as u32) << sh;
+    ch(24) | ch(16) | ch(8) | ch(0)
+}
+
+/// Below this mean luminance (0..1) the ground counts as dark.
+const DARK_LUMA: f32 = 0.35;
+
+/// Pixel hash for the fray threshold (0..1).
 #[inline]
 fn hash01(seed: u32, x: u32, y: u32) -> f32 {
     let mut h = seed ^ x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77);
@@ -194,7 +218,7 @@ impl Layer {
         self.base_dirty |= old != (self.x0, self.x1, self.smax);
     }
 
-    /// Effekte zur Zeit t in `buf` (Breite x1-x0, Hoehe height) zeichnen.
+    /// Draw effects at time t into `buf` (width x1-x0, height `height`).
     #[cfg(test)]
     fn draw(&self, t: f32, buf: &mut [u32]) {
         buf.fill(0);
@@ -202,7 +226,7 @@ impl Layer {
         self.draw_parts(t, buf);
     }
 
-    /// Abdruecke in den Zwischenspeicher, falls faellig (neu, Groesse geaendert, Ausfrans-Takt).
+    /// Redraw prints into the cache when due (new, resized, fray rate).
     fn refresh_base(&mut self, t: f32) {
         let n = ((self.x1 - self.x0) * self.height()) as usize;
         if !self.base_dirty && self.base.len() == n && t - self.base_t < FADE_MS as f32 / 1000.0 {
@@ -254,15 +278,27 @@ impl Layer {
                     if c >> 24 == 0 {
                         continue;
                     }
-                    // Rand faellt frueher weg: ausfransen von aussen nach innen
+                    // border pixels go first: fray from the outside in
                     let edge = sx == st.cut_l || sx + 1 == iw - st.cut_r || sy == 0 || sy + 1 == ih;
                     let thr = hash01(st.seed, sx, sy) * if edge { 0.75 } else { 1.0 };
                     if thr < k {
                         continue;
                     }
+                    let c = if self.dark { boost(lighten(c, 0.75), 1.5) } else { c };
                     let c = scale_alpha(c, st.alpha * (1.0 - 0.4 * k));
                     let dx = if st.mirror { iw - 1 - sx } else { sx } as i32;
                     let dy = if st.flip { ih - 1 - sy } else { sy } as i32;
+                    // dark ground: 1 px light rim above the top of the print
+                    let above = if st.flip { sy + 1 < ih && st.img.get(sx, sy + 1) >> 24 != 0 } else { sy > 0 && st.img.get(sx, sy - 1) >> 24 != 0 };
+                    if self.dark && !above {
+                        let rim = scale_alpha(0xFFFF_FFFF, 0.3 * st.alpha * (1.0 - k));
+                        let (ox, oy) = (st.x + dx * s, st.y + (dy - 1) * s);
+                        for yy in 0..s {
+                            for xx in 0..s {
+                                put(ox + xx, oy + yy, rim);
+                            }
+                        }
+                    }
                     for (n, a) in std::iter::once((0, 1.0)).chain((1..=st.smear.abs()).map(|n| (n, 0.35 / n as f32))) {
                         let cc = if n == 0 { c } else { scale_alpha(c, a) };
                         let ox = st.x + (dx + n * st.smear.signum()) * s;
@@ -286,7 +322,8 @@ impl Layer {
             if p.p.glow {
                 a *= 0.65 + 0.35 * hash01(p.born.to_bits(), (t * 24.0) as u32, 0);
             }
-            let c = scale_alpha(p.color, a);
+            let base = if self.dark && !p.p.glow { boost(lighten(p.color, 0.4), 1.3) } else { p.color };
+            let c = scale_alpha(base, a);
             let sz = p.size;
             let (x, y) = (p.x.round() as i32, p.y.round() as i32 - sz);
             if p.p.glow {
@@ -310,7 +347,7 @@ impl Layer {
         }
     }
 
-    /// Physik bis t, Tote entfernen. Rueckgabe: fliegt noch etwas?
+    /// Physics up to t, remove dead ones. Returns whether anything is still flying.
     fn advance(&mut self, t: f32, dt: f32) -> bool {
         let n = self.stamps.len();
         self.stamps.retain(|s| t - s.born < s.life);
@@ -343,51 +380,58 @@ impl Layer {
     }
 }
 
+/// Mean luminance (0..1) of a screen rectangle (x, y, w, h), None = unknown.
+pub type Sampler = fn(i32, i32, i32, i32) -> Option<f32>;
+
 pub struct Fx {
     layers: Vec<Layer>,
+    pub sampler: Sampler,
     rng: Rng,
     start: std::time::Instant,
     last: f32,
     pub fade_secs: f32,
-    /// Aufrufer muss Tierfenster wieder nach oben holen (neues Effekt-Fenster).
+    /// Caller must raise the pet windows again (new effect window).
     pub raised: bool,
 }
 
-/// Wie ein Abdruck gesetzt wird.
+/// How a print is placed.
 pub struct StepArgs<'a> {
     pub foot: &'a FootFx,
-    /// Fusspunkt Bildschirm
+    /// foot point, screen
     pub x: f32,
     pub edge: i32,
     pub facing: i8,
     pub s: i32,
-    /// 0 = linker (ferner) Fuss, 1 = rechter (naher) Fuss
+    /// 0 = left (far) foot, 1 = right (near) foot
     pub side: u8,
-    /// Index der letzten Variante (wird nicht direkt wiederholt), wird aktualisiert.
+    /// Index of the last variant (not repeated directly), gets updated.
     pub last_var: &'a mut usize,
     pub run: bool,
 }
 
 impl Fx {
     pub fn new(seed: u64) -> Fx {
-        Fx { layers: Vec::new(), rng: Rng::new(seed), start: std::time::Instant::now(), last: 0.0, fade_secs: 8.0, raised: false }
+        Fx { layers: Vec::new(), sampler: crate::layered::screen_luma, rng: Rng::new(seed), start: std::time::Instant::now(), last: 0.0, fade_secs: 8.0, raised: false }
     }
 
     fn now(&self) -> f32 {
         self.start.elapsed().as_secs_f32()
     }
 
-    fn layer(layers: &mut Vec<Layer>, edge: i32) -> &mut Layer {
+    /// Effect layer of an edge; on creation the luminance at the edge is sampled once
+    /// (small strip around `x`, no continuous sampling).
+    fn layer(layers: &mut Vec<Layer>, edge: i32, x: i32, sampler: Sampler) -> &mut Layer {
         match layers.iter().position(|l| l.edge == edge) {
             Some(i) => &mut layers[i],
             None => {
-                layers.push(Layer { edge, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new(), base: Vec::new(), base_t: 0.0, base_dirty: true });
+                let dark = sampler(x - 48, edge - 3, 96, 4).is_some_and(|l| l < DARK_LUMA);
+                layers.push(Layer { edge, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new(), base: Vec::new(), base_t: 0.0, base_dirty: true, dark });
                 layers.last_mut().unwrap()
             }
         }
     }
 
-    /// Ein Fuss setzt auf: Abdruck (Schritt-Modus) plus Partikel.
+    /// A foot touches down: print (step mode) plus particles.
     pub fn step(&mut self, a: StepArgs) {
         let t = self.now();
         let StepArgs { foot, x, edge, facing, s, side, last_var, run } = a;
@@ -406,7 +450,7 @@ impl Fx {
             let fx = x + facing as f32 * 2.0 * s as f32 + r.range_f32(-1.5, 1.5) * s as f32;
             let left = fx.round() as i32 - iw * s / 2;
             let (y, flip) = if foot.single {
-                // ferner Fuss endet eine Reihe unter der Kante, naher Fuss eine weiter (gespiegelt)
+                // far foot ends one row below the edge, near foot one further (flipped)
                 let bottom = edge + (1 + side as i32) * s;
                 (bottom - ih * s, side == 1)
             } else {
@@ -439,7 +483,7 @@ impl Fx {
             (ps, n.max(1))
         });
         let fxx = x + facing as f32 * 2.0 * s as f32;
-        let l = Self::layer(&mut self.layers, edge);
+        let l = Self::layer(&mut self.layers, edge, fxx as i32, self.sampler);
         if let Some(st) = stamp {
             l.reserve(st.x, st.x + st.img.w as i32 * s, s);
             l.push_stamp(st);
@@ -449,7 +493,7 @@ impl Fx {
         }
     }
 
-    /// Schleimspur: eine Kachel an Rasterposition (Dicke wandert zwischen Nachbar-Varianten).
+    /// Slime trail: one tile at a grid position (thickness wanders between neighbor variants).
     pub fn trail(&mut self, foot: &FootFx, x: f32, edge: i32, s: i32, var: &mut usize, last_tile: &mut Option<(i32, i32)>) {
         if foot.sprites.is_empty() {
             return;
@@ -499,7 +543,7 @@ impl Fx {
             born: t,
             life: fade * r.range_f32(0.9, 1.3),
         });
-        let l = Self::layer(&mut self.layers, edge);
+        let l = Self::layer(&mut self.layers, edge, left, self.sampler);
         l.reserve(left, left + img.w as i32 * s, s);
         l.push_stamp(st);
         if let Some(d) = drip {
@@ -507,12 +551,12 @@ impl Fx {
         }
     }
 
-    /// Landung nach Fall/Wurf: groessere Wolke in beide Richtungen.
+    /// Landing after fall/throw: bigger cloud in both directions.
     pub fn land(&mut self, foot: &FootFx, x: f32, edge: i32, s: i32) {
         let Some(ps) = foot.parts.as_ref() else { return };
         let t = self.now();
         let n = ps.count.clamp(1, 16).saturating_mul(3);
-        let l = Self::layer(&mut self.layers, edge);
+        let l = Self::layer(&mut self.layers, edge, x as i32, self.sampler);
         Self::spray(l, &mut self.rng, ps, n, x, edge, 0.0, s, t, true);
     }
 
@@ -528,7 +572,7 @@ impl Fx {
         l.parts.drain(..over.min(l.parts.len()));
         for _ in 0..n {
             let p = params(ps.kind);
-            // Landung: Wolke unter dem ganzen Koerper, fliegt nach aussen (sonst verdeckt das Tier sie)
+            // landing: cloud under the whole body, flies outwards (otherwise the pet hides it)
             let off = if big { r.range_f32(-10.0, 10.0) } else { r.range_f32(-2.0, 2.0) };
             let vx = if big {
                 off.signum() * r.range_f32(0.4, 1.5) * p.vx
@@ -553,8 +597,8 @@ impl Fx {
         }
     }
 
-    /// Simulieren und alle Fenster neu zeichnen. Rueckgabe: naechster Takt in ms, None = keine
-    /// Effekte mehr (alle Fenster weg).
+    /// Simulate and redraw all windows. Returns the next interval in ms, None = no effects left
+    /// (all windows gone).
     pub fn update(&mut self, class: &[u16]) -> Option<u32> {
         let t = self.now();
         let dt = (t - self.last).clamp(0.0, 0.1);
@@ -590,18 +634,18 @@ impl Fx {
         }
     }
 
-    /// Alles sofort entfernen (Fussspuren aus, Fokus, Beenden).
+    /// Remove everything now (footprints off, focus, quit).
     pub fn clear(&mut self) {
         self.layers.clear();
     }
 }
 
-/// Farben aus der Mod-Definition (ungueltige werden ignoriert).
+/// Colors from the mod definition (invalid ones are ignored).
 pub fn colors(list: &[String]) -> Vec<u32> {
     list.iter().filter_map(|c| companion_core::parse_color(c)).map(|[r, g, b, a]| premul(r, g, b, a)).collect()
 }
 
-/// Tropfen fuer die Schleimspur: 1x2 aus der Farbe der untersten Reihe der dicksten Kachel.
+/// Drip for the slime trail: 1x2 in the color of the bottom row of the thickest tile.
 pub fn drip_from(tile: &Image) -> Image {
     let y = tile.h - 1;
     let c = (0..tile.w).map(|x| tile.get(x, y)).find(|c| c >> 24 != 0).unwrap_or(0x9080_60C0);
@@ -625,7 +669,7 @@ mod tests {
     }
 
     fn layer() -> Layer {
-        Layer { edge: 100, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new(), base: Vec::new(), base_t: 0.0, base_dirty: true }
+        Layer { edge: 100, win: None, x0: 0, x1: 0, smax: 1, stamps: Vec::new(), parts: Vec::new(), base: Vec::new(), base_t: 0.0, base_dirty: true, dark: false }
     }
 
     #[test]
@@ -636,10 +680,10 @@ mod tests {
         fx.step(StepArgs { foot: &f, x: 200.0, edge: 100, facing: 1, s: 1, side: 0, last_var: &mut lv, run: false });
         let l = &fx.layers[0];
         let st = &l.stamps[0];
-        // ferner Fuss: Unterkante eine Reihe unter der Kante, also auf der Kante
+        // far foot: bottom one row below the edge, i.e. on the edge
         assert_eq!(st.y + 2, 101);
         assert!(!l.parts.is_empty() && l.parts.len() <= 4);
-        // Ausfransen: Anzahl sichtbarer Pixel nimmt monoton ab, nicht schlagartig
+        // fraying: visible pixel count drops monotonically, not all at once
         let (w, h) = ((l.x1 - l.x0) as usize, l.height() as usize);
         let mut buf = vec![0u32; w * h];
         let mut l2 = layer();
@@ -735,6 +779,32 @@ mod tests {
         assert!(st.iter().any(|s| s.cut_l + s.cut_r > 0));
         let a0 = st[0].alpha;
         assert!(st.iter().any(|s| (s.alpha - a0).abs() > 0.05));
+    }
+
+    #[test]
+    fn dark_ground_lightens_once() {
+        fn dark(_: i32, _: i32, _: i32, _: i32) -> Option<f32> {
+            Some(0.1)
+        }
+        fn light(_: i32, _: i32, _: i32, _: i32) -> Option<f32> {
+            Some(0.9)
+        }
+        let f = foot(true);
+        let mut lv = 0;
+        let mut sums = Vec::new();
+        for smp in [light as Sampler, dark as Sampler] {
+            let mut fx = Fx::new(2);
+            fx.sampler = smp;
+            fx.step(StepArgs { foot: &f, x: 200.0, edge: 100, facing: 1, s: 1, side: 0, last_var: &mut lv, run: false });
+            let l = &mut fx.layers[0];
+            l.parts.clear();
+            let mut buf = vec![0u32; ((l.x1 - l.x0) * l.height()) as usize];
+            l.draw(0.0, &mut buf);
+            sums.push(buf.iter().map(|&c| (c & 0xFF) as u64).sum::<u64>());
+        }
+        assert!(sums[1] > sums[0], "{sums:?}");
+        assert_eq!(lighten(0xFF00_0000, 1.0), 0xFFFF_FFFF);
+        assert_eq!(lighten(0x8000_0000, 0.0), 0x8000_0000);
     }
 
     #[test]

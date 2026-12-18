@@ -30,6 +30,23 @@ pub struct Config {
     pub gifts: GiftCfg,
     pub alarms: Vec<Alarm>,
     pub reminders: Vec<Reminder>,
+    pub updates: UpdateCfg,
+}
+
+/// Signed updates from GitHub Releases (helper `companions-update.exe`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct UpdateCfg {
+    /// Look for new versions (at start and every 24 h). Off = no network access at all.
+    pub check: bool,
+    /// Download and verify new versions in the background, install them on quit.
+    pub auto_install: bool,
+}
+
+impl Default for UpdateCfg {
+    fn default() -> Self {
+        UpdateCfg { check: true, auto_install: true }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -191,6 +208,7 @@ impl Default for Config {
             gifts: GiftCfg::default(),
             alarms: Vec::new(),
             reminders: Vec::new(),
+            updates: UpdateCfg::default(),
         }
     }
 }
@@ -310,6 +328,8 @@ impl Config {
 
     /// Werte in sinnvolle Grenzen bringen.
     pub fn sanitize(&mut self) {
+        // pet limit (user decision, see SPEC "Stresstest")
+        self.pets.truncate(MAX_PETS);
         let fin = |v: f32, d: f32| if v.is_finite() { v } else { d };
         self.scale = fin(self.scale, 2.0).clamp(0.5, 8.0);
         self.sound.volume = fin(self.sound.volume, 0.6).clamp(0.0, 1.0);
@@ -334,9 +354,22 @@ impl Config {
     }
 }
 
+/// Maximum number of pets in total (all species together).
+pub const MAX_PETS: usize = 100;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pets_capped_at_max() {
+        let mut c = Config::default();
+        c.pets = (0..250).map(|i| PetConfig { animal: if i % 2 == 0 { "duck" } else { "cat" }.into(), ..Default::default() }).collect();
+        c.sanitize();
+        assert_eq!(c.pets.len(), MAX_PETS);
+        let toml = c.to_toml();
+        assert_eq!(Config::from_toml(&toml).unwrap().pets.len(), MAX_PETS);
+    }
 
     #[test]
     fn roundtrip() {

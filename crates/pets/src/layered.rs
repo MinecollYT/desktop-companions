@@ -136,6 +136,49 @@ impl Drop for Layered {
     }
 }
 
+/// Mean luminance (0..1) of a small screen rectangle via BitBlt (one-off, e.g. when creating
+/// an effect layer). None if the screen cannot be read.
+pub fn screen_luma(x: i32, y: i32, w: i32, h: i32) -> Option<f32> {
+    let (w, h) = (w.clamp(1, 256), h.clamp(1, 16));
+    unsafe {
+        let screen = GetDC(null_mut());
+        if screen.is_null() {
+            return None;
+        }
+        let dc = CreateCompatibleDC(screen);
+        let mut bmi: BITMAPINFO = std::mem::zeroed();
+        bmi.bmiHeader = BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -h,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            ..std::mem::zeroed()
+        };
+        let mut bits: *mut core::ffi::c_void = null_mut();
+        let dib = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+        let mut out = None;
+        if !dib.is_null() {
+            let old = SelectObject(dc, dib);
+            if BitBlt(dc, 0, 0, w, h, screen, x, y, SRCCOPY) != 0 {
+                GdiFlush();
+                let px = std::slice::from_raw_parts(bits as *const u32, (w * h) as usize);
+                let sum: f32 = px
+                    .iter()
+                    .map(|&p| 0.2126 * ((p >> 16) & 0xFF) as f32 + 0.7152 * ((p >> 8) & 0xFF) as f32 + 0.0722 * (p & 0xFF) as f32)
+                    .sum();
+                out = Some(sum / (px.len() as f32 * 255.0));
+            }
+            SelectObject(dc, old);
+            DeleteObject(dib);
+        }
+        DeleteDC(dc);
+        ReleaseDC(null_mut(), screen);
+        out
+    }
+}
+
 /// Textfeld: misst Text, zeichnet Hintergrund-Form und Text in ein Layered Window.
 /// GDI loescht beim Textzeichnen den Alphakanal; danach wird er aus der Form wiederhergestellt.
 pub struct TextBox<'a> {

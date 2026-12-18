@@ -1715,11 +1715,13 @@ impl App {
             MenuReq::Tray => {
                 let addm = unsafe { CreatePopupMenu() };
                 let animals: Vec<_> = self.catalog.animals.iter().map(|a| (a.id.clone(), a.name_key.clone())).collect();
+                let full = self.cfg.pets.len() >= companion_core::config::MAX_PETS;
                 for (aid, key) in animals {
                     let l = self.name_of("animal", &aid, &key);
-                    self.add(addm, Cmd::AddPet(aid), &l, 0);
+                    self.add(addm, Cmd::AddPet(aid), &l, if full { MF_GRAYED } else { 0 });
                 }
-                Self::sub(m, addm, &self.t("menu.add_pet"));
+                let title = if full { self.t("menu.add_pet_full") } else { self.t("menu.add_pet") };
+                Self::sub(m, addm, &title);
                 let rem = unsafe { CreatePopupMenu() };
                 let pets: Vec<_> = self.pets.iter().map(|p| (p.pet.id, p.animal.clone())).collect();
                 for (n, (pid, aid)) in pets.into_iter().enumerate() {
@@ -1800,6 +1802,7 @@ impl App {
                 self.last_update = Instant::now();
                 self.wake();
             }
+            Cmd::AddPet(_) if self.cfg.pets.len() >= companion_core::config::MAX_PETS => {}
             Cmd::AddPet(animal) => {
                 self.cfg.pets.push(companion_core::config::PetConfig { animal, ..Default::default() });
                 self.save_config(|c, me| c.pets = me.pets.clone());

@@ -2,7 +2,7 @@
 
 use crate::data::{self, Store};
 use crate::images::{Sprite, Sprites};
-use companion_core::config::PetConfig;
+use companion_core::config::{MAX_PETS, PetConfig};
 use companion_core::{Alarm, Config, ItemKind, Rarity, Reminder};
 use gpui::{
     AnyElement, BoxShadow, ClickEvent, Context, Div, ElementId, FocusHandle, FontWeight, Hsla, KeyDownEvent,
@@ -621,7 +621,7 @@ impl SettingsView {
                     this.store.edit_cfg(|c| {
                         if c.pets.iter().any(|p| p.animal == pid) {
                             c.pets.retain(|p| p.animal != pid);
-                        } else {
+                        } else if c.pets.len() < MAX_PETS {
                             c.pets.push(PetConfig { animal: pid, ..Default::default() });
                         }
                     });
@@ -647,6 +647,10 @@ impl SettingsView {
         }
 
         let mut bx = self.panel(self.t("ui.pets.count_size"));
+        let total = self.store.cfg.pets.len();
+        if total >= MAX_PETS {
+            bx = bx.child(self.opt_row().text_color(c(YELLOW)).child(self.t("ui.pets.max")));
+        }
         let selected: Vec<(String, String)> =
             ids.iter().filter(|(id, _)| self.store.cfg.pets.iter().any(|p| &p.animal == id)).cloned().collect();
         if selected.is_empty() {
@@ -1155,8 +1159,10 @@ impl SettingsView {
 }
 
 /// Wie viele Tiere einer Art: auffuellen oder von hinten entfernen (Accessoires bleiben).
+/// At most `MAX_PETS` in total.
 fn set_count(c: &mut Config, id: &str, n: usize) {
     let have = c.pets.iter().filter(|p| p.animal == id).count();
+    let n = n.min(MAX_PETS.saturating_sub(c.pets.len() - have));
     if have < n {
         let acc = c.pets.iter().find(|p| p.animal == id).map(|p| p.accessories.clone()).unwrap_or_default();
         for _ in have..n {
