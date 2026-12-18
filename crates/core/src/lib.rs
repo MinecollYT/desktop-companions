@@ -8,6 +8,7 @@ pub mod collect;
 pub mod config;
 pub mod i18n;
 pub mod mods;
+pub mod paths;
 pub mod physics;
 pub mod rng;
 pub mod timers;

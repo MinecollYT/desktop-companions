@@ -223,7 +223,9 @@ impl Pet {
     }
 
     pub fn update(&mut self, inp: &Input, cfg: &Config, rng: &mut Rng, out: &mut Vec<Action>) {
-        let dt = inp.dt.clamp(0.0, 0.1);
+        // Timer duerfen grosse Schritte machen (Plattform weckt im Stillstand selten auf),
+        // die Physik begrenzt ihren Schritt selbst auf 0,1 s.
+        let dt = inp.dt.clamp(0.0, 5.0);
         let pp = Pet::phys_params(cfg);
         self.timer -= dt;
         self.anim_time += dt;
