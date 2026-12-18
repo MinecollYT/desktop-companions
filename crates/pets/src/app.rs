@@ -17,7 +17,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use companion_core::behavior::State;
 use companion_core::mods::{AnimDef, Slot, View};
 use companion_core::{
-    Action, Anim, AnimalDef, Catalog, Rarity, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
+    Action, Anim, AnimalDef, Catalog, ParticleKind, Persona, Special, Spot, SpotKind, Rarity, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
     Recolor, Segment, SoundEvent, StatKind, paths, timers,
 };
 use companion_core::config::PetConfig;
@@ -33,7 +33,7 @@ use crate::sound::Player;
 use crate::text::{mmss, tr};
 use crate::update::{self, Updater};
 use crate::notice::{self, Icon, Notice, Tone};
-use crate::{assets, bubble, world};
+use crate::{assets, bubble, errwin, world};
 
 pub const T_TICK: usize = 1;
 pub const T_POP: usize = 2;
@@ -121,7 +121,8 @@ pub struct PetRt {
 impl PetRt {
     /// Animation time with own phase (loops only, so one-shot animations start at the beginning).
     fn anim_t(&self, looped: bool) -> f32 {
-        if looped { self.pet.anim_time + self.phase } else { self.pet.anim_time }
+        // hopping moves in step with its animation (core), so no random phase there
+        if looped && self.pet.anim != Anim::Hop { self.pet.anim_time + self.phase } else { self.pet.anim_time }
     }
 }
 
@@ -138,6 +139,23 @@ struct Deco {
     drag: Option<(i32, i32)>,
     /// A pet is playing with it right now.
     played: bool,
+    /// Swatted off its edge: (vx, vy, segment it still slides on) until it lands.
+    fall: Option<(f32, f32, Option<u64>)>,
+    /// Hidden while a pet sits in it (box; the pet sprite draws the box itself).
+    hidden: bool,
+}
+
+/// Spot IDs of decor items (popups use their window handle).
+const DECO_SPOT: u64 = 1 << 62;
+
+/// A drop falling from the ceiling (slime), lands with the pet's particles.
+struct Faller {
+    win: Layered,
+    x: f32,
+    y: f32,
+    vy: f32,
+    s: u32,
+    foot: Rc<FootFx>,
 }
 
 enum PopKind {
@@ -145,11 +163,15 @@ enum PopKind {
     Note,
     Meme,
     Gift,
+    /// Claude's fake error message (click closes).
+    Error,
 }
 
 struct Popup {
     win: Layered,
     kind: PopKind,
+    /// Pulled away by a tractor beam towards this pet.
+    pull: Option<u32>,
     /// Speech bubble that sticks to its pet.
     bub: Option<Box<BubbleRt>>,
 }
@@ -227,6 +249,10 @@ pub struct App {
     actions: Vec<Action>,
     pending: Vec<(u32, Action)>,
     nearby: Vec<Nearby>,
+    /// Decor and popups the pets can use (rebuilt per tick, no allocation after warm-up).
+    spots: Vec<Spot>,
+    fallers: Vec<Faller>,
+    extras_t: Instant,
     tray: NOTIFYICONDATAW,
     pub taskbar_created: u32,
     settings: Option<Child>,
@@ -301,6 +327,12 @@ fn is_moving_state(s: State) -> bool {
             | State::BringMeme
             | State::BringNote
             | State::Held
+            | State::BringError
+            | State::GoTo { .. }
+            | State::Follow { .. }
+            | State::Slide
+            | State::Shell
+            | State::Jump
     )
 }
 
@@ -401,6 +433,9 @@ impl App {
             actions: Vec::with_capacity(16),
             pending: Vec::with_capacity(16),
             nearby: Vec::with_capacity(8),
+            spots: Vec::with_capacity(16),
+            fallers: Vec::new(),
+            extras_t: Instant::now(),
             tray,
             taskbar_created: unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) },
             settings: None,
@@ -681,9 +716,11 @@ impl App {
             let spacing = self.catalog.animal(&id).map_or(10.0, |a| a.footprint.spacing);
             let foot = self.foot_for(&id, &rc);
             let contacts = !foot.trail && self.catalog.animal(&id).is_some_and(|a| a.anims.get("walk").is_some_and(|w| !w.contact.is_empty()));
+            let persona = self.catalog.animal(&id).map_or_else(Persona::default, |a| Persona::from_traits(&a.traits));
             if let Some(p) = self.pets.get_mut(i)
                 && p.animal == id
             {
+                p.pet.persona = persona;
                 p.pet.foot_spacing = spacing;
                 p.pet.foot_contacts = contacts;
                 p.foot = foot;
@@ -703,6 +740,7 @@ impl App {
             let mut pet = Pet::new(self.next_id, x, y, speed * speed_jit);
             pet.foot_spacing = spacing;
             pet.foot_contacts = contacts;
+            pet.persona = persona;
             pet.facing = if prng.chance(0.5) { 1 } else { -1 };
             let phase = prng.range_f32(0.0, 2.0);
             self.next_id += 1;
@@ -790,7 +828,7 @@ impl App {
             let Some(it) = self.catalog.item(&d.item).cloned() else { continue };
             let Some(img) = self.image(it.base_dir.as_deref(), &it.sprite) else { continue };
             let win = Layered::new(&self.class, 1, 1, false);
-            let mut deco = Deco { item: d.item, toy: it.kind == ItemKind::Toy, img, win, x: d.x, y: d.y, scale: 0, drag: None, played: false };
+            let mut deco = Deco { item: d.item, toy: it.kind == ItemKind::Toy, img, win, x: d.x, y: d.y, scale: 0, drag: None, played: false, fall: None, hidden: false };
             self.draw_deco(&mut deco, 0);
             self.decos.push(deco);
         }
@@ -1041,6 +1079,7 @@ impl App {
         let idle_secs = act.idle_ms as f32 / 1000.0;
         let gravity = self.cfg.movement.gravity;
         let all_due = rescanned || act.typing;
+        self.build_spots();
         self.defer = unsafe { BeginDeferWindowPos(self.pets.len() as i32) };
         for i in 0..self.pets.len() {
             {
@@ -1054,7 +1093,7 @@ impl App {
             self.nearby.clear();
             for (j, o) in self.pets.iter().enumerate() {
                 if j != i {
-                    self.nearby.push(Nearby { id: o.pet.id, x: o.pet.body.x, y: o.pet.body.y });
+                    self.nearby.push(Nearby { id: o.pet.id, x: o.pet.body.x, y: o.pet.body.y, facing: o.pet.facing });
                 }
             }
             let p = &mut self.pets[i];
@@ -1083,6 +1122,7 @@ impl App {
                 nearby: &self.nearby,
                 focus,
                 segments: &self.segs,
+                spots: &self.spots,
             };
             self.actions.clear();
             let tb = t0.map(|_| Instant::now());
@@ -1144,7 +1184,7 @@ impl App {
         self.pending = pending;
         self.pending.clear();
         self.animate_toys();
-        let next = self.next_interval();
+        let next = if self.step_extras() { ACTIVE_MS } else { self.next_interval() };
         self.set_tick(next);
         if let (Some(pr), Some(t0)) = (&mut self.prof, t0) {
             let d = t0.elapsed().as_secs_f64();
@@ -1312,9 +1352,268 @@ impl App {
                     self.spawn_text(i, x, y, &text, PopKind::Note);
                 }
             }
+            Action::SpawnError { x, y, seed } => {
+                if self.cfg.chaos.errors {
+                    self.spawn_error(i, x, y, seed);
+                }
+            }
+            Action::Knock { spot, dir } => self.knock(i, spot, dir),
+            Action::TakeNote { spot, tractor } => self.take_note(i, spot, tractor),
+            Action::Drop { x, y } => self.spawn_drop(i, x, y),
+            Action::Splash { x, y } => {
+                let p = &self.pets[i];
+                if !p.hidden {
+                    let s = p.scale.max(1) as i32;
+                    self.fx.puddle(x, y.round() as i32, s, 2.5);
+                    self.fx.burst(ParticleKind::Drop, &fx::water(), 6, x, y.round() as i32, s);
+                    self.fx_soon();
+                }
+            }
             Action::OpenMenu { x, y } => self.menu_req = Some(MenuReq::Pet(id, x as i32, y as i32)),
             Action::Stat(k) => self.stat(i, k),
         }
+    }
+
+    /// Decor and notes/memes as spots for the pets.
+    fn build_spots(&mut self) {
+        self.spots.clear();
+        for (k, d) in self.decos.iter().enumerate() {
+            if d.drag.is_some() || d.fall.is_some() {
+                continue;
+            }
+            let kind = if d.item == "box" {
+                SpotKind::Box
+            } else if d.toy {
+                SpotKind::Toy
+            } else {
+                SpotKind::Decor
+            };
+            let seg = self.segs.iter().find(|s| s.kind == SegKind::Floor && (s.y - d.y).abs() < 2.0 && d.x >= s.x && d.x <= s.x + s.len).map(|s| s.id);
+            let r = 6.0 * d.scale.max(1) as f32;
+            let busy = kind == SpotKind::Box
+                && self.pets.iter().any(|p| p.pet.state == State::Act(Special::Box) && (p.pet.body.x - d.x).abs() < r && (p.pet.body.y - d.y).abs() < r);
+            self.spots.push(Spot { id: DECO_SPOT | k as u64, kind, x: d.x, y: d.y, seg, busy });
+        }
+        for p in &self.popups {
+            let kind = match p.kind {
+                PopKind::Note => SpotKind::Note,
+                PopKind::Meme => SpotKind::Meme,
+                _ => continue,
+            };
+            if p.pull.is_some() {
+                continue;
+            }
+            let (x, y) = ((p.win.pos.0 + p.win.w / 2) as f32, (p.win.pos.1 + p.win.h) as f32);
+            self.spots.push(Spot { id: p.win.hwnd as usize as u64, kind, x, y, seg: None, busy: false });
+        }
+    }
+
+    fn spawn_error(&mut self, i: usize, x: f32, y: f32, seed: u32) {
+        let text = self.i18n.error_text(seed).to_string();
+        if text.is_empty() {
+            return;
+        }
+        // at most three at once: the oldest goes
+        if self.popups.iter().filter(|p| matches!(p.kind, PopKind::Error)).count() >= 3
+            && let Some(k) = self.popups.iter().position(|p| matches!(p.kind, PopKind::Error))
+        {
+            self.popups.remove(k);
+        }
+        let s = self.pet_scale(Some(i));
+        let title = self.t("errwin.title");
+        let mut win = match errwin::render_art(&title, &text) {
+            Some(art) => {
+                let mut win = Layered::new(&self.class, (art.w * s) as i32, (art.h * s) as i32, false);
+                gfx::scale_into(&art, s, win.buf());
+                win
+            }
+            None => self.text_box(&text, true, s).render(&self.class),
+        };
+        let (px, py) = self.place(win.w, win.h, x as i32 - win.w / 2, y as i32 - win.h);
+        win.present(px, py, 255);
+        self.popups.push(Popup { win, kind: PopKind::Error, bub: None, pull: None });
+    }
+
+    /// Cat swats a decor item: it slides off its edge and falls to the next floor below.
+    fn knock(&mut self, i: usize, spot: u64, dir: i8) {
+        if spot & DECO_SPOT == 0 {
+            return;
+        }
+        let k = (spot & !DECO_SPOT) as usize;
+        let s = self.pets[i].scale.max(1) as f32;
+        let segs = &self.segs;
+        let Some(d) = self.decos.get_mut(k) else { return };
+        if d.drag.is_some() || d.fall.is_some() {
+            return;
+        }
+        let seg = segs.iter().find(|g| g.kind == SegKind::Floor && (g.y - d.y).abs() < 2.0 && d.x >= g.x && d.x <= g.x + g.len).map(|g| g.id);
+        d.fall = Some((dir as f32 * 150.0 * s, 0.0, seg));
+        self.wake();
+    }
+
+    fn take_note(&mut self, i: usize, spot: u64, tractor: bool) {
+        let Some(k) = self.popups.iter().position(|p| matches!(p.kind, PopKind::Note | PopKind::Meme) && p.win.hwnd as usize as u64 == spot) else { return };
+        if tractor {
+            self.popups[k].pull = Some(self.pets[i].pet.id);
+            self.wake();
+            return;
+        }
+        let p = self.popups.remove(k);
+        let s = self.pets[i].scale.max(1) as i32;
+        let (x, y) = ((p.win.pos.0 + p.win.w / 2) as f32, p.win.pos.1 + p.win.h);
+        let paper = [gfx::premul(0xff, 0xf1, 0xa6, 255), gfx::premul(0xc9, 0xa9, 0x3e, 255)];
+        self.fx.burst(ParticleKind::Crumb, &paper, 10, x, y, s);
+        self.fx_soon();
+    }
+
+    /// Drop from the ceiling (slime): its own small window falls to the next floor.
+    fn spawn_drop(&mut self, i: usize, x: f32, y: f32) {
+        let p = &self.pets[i];
+        if p.hidden || self.fallers.len() >= 8 {
+            return;
+        }
+        let s = p.scale.max(1);
+        let foot = p.foot.clone();
+        let c = foot.parts.as_ref().and_then(|ps| ps.colors.first().copied()).unwrap_or(gfx::premul(0x9a, 0x7c, 0xe0, 255));
+        const DROP: [&str; 5] = [".#.", ".#.", "###", "###", ".#."];
+        let mut win = Layered::new(&self.class, 3 * s as i32, 5 * s as i32, true);
+        let w = 3 * s as usize;
+        let buf = win.buf();
+        for (yy, row) in DROP.iter().enumerate() {
+            for (xx, ch) in row.bytes().enumerate() {
+                if ch == b'#' {
+                    for dy in 0..s as usize {
+                        for dx in 0..s as usize {
+                            buf[(yy * s as usize + dy) * w + xx * s as usize + dx] = c;
+                        }
+                    }
+                }
+            }
+        }
+        win.present(x as i32 - w as i32 / 2, y as i32, 255);
+        self.fallers.push(Faller { win, x, y, vy: 0.0, s, foot });
+        self.wake();
+    }
+
+    /// Next floor below (x, y) that a falling thing lands on (windows only when allowed).
+    fn floor_below(&self, x: f32, y0: f32, y1: f32, skip: Option<u64>) -> Option<f32> {
+        self.segs
+            .iter()
+            .filter(|g| g.kind == SegKind::Floor && Some(g.id) != skip && g.y > y0 && g.y <= y1 && x >= g.x && x <= g.x + g.len)
+            .filter(|g| self.cfg.movement.windows_and_taskbar || g.owner == Owner::Screen)
+            .map(|g| g.y)
+            .reduce(f32::min)
+    }
+
+    /// Falling decor, tractor-beamed notes, ceiling drops, pets in boxes. True = something still moves.
+    fn step_extras(&mut self) -> bool {
+        let now = Instant::now();
+        let dt = now.duration_since(self.extras_t).as_secs_f32().min(0.1);
+        self.extras_t = now;
+        let mut busy = false;
+        // boxes: hide the decor while a pet sits in it
+        for k in 0..self.decos.len() {
+            let d = &self.decos[k];
+            if d.item != "box" {
+                continue;
+            }
+            let r = 6.0 * d.scale.max(1) as f32;
+            let occ = self.pets.iter().any(|p| p.pet.state == State::Act(Special::Box) && (p.pet.body.x - d.x).abs() < r && (p.pet.body.y - d.y).abs() < r);
+            if occ != d.hidden {
+                let d = &mut self.decos[k];
+                d.hidden = occ;
+                d.win.show(!occ);
+            }
+        }
+        // swatted decor
+        for k in 0..self.decos.len() {
+            let Some((vx, vy, seg)) = self.decos[k].fall else { continue };
+            busy = true;
+            let s = self.decos[k].scale.max(1) as f32;
+            let g = self.cfg.movement.gravity_strength.max(100.0) * s;
+            let (x0, y0) = (self.decos[k].x, self.decos[k].y);
+            let on = seg.and_then(|id| self.segs.iter().find(|q| q.id == id)).filter(|q| x0 >= q.x && x0 <= q.x + q.len);
+            let (x, y, vy, seg) = match on {
+                Some(q) => (x0 + vx * dt, q.y, 0.0, seg),
+                None => (x0 + vx * 0.5 * dt, y0 + (vy + g * dt) * dt, vy + g * dt, None),
+            };
+            let bottom = self.work_at(x as i32, y0 as i32).bottom as f32;
+            let land = if seg.is_none() { self.floor_below(x, y0, y, None).or((y >= bottom).then_some(bottom)) } else { None };
+            let mut d = self.decos.remove(k);
+            d.x = x;
+            match land {
+                Some(fy) => {
+                    d.y = fy;
+                    d.fall = None;
+                    if let Some(pd) = self.save.decor.iter_mut().find(|p| p.item == d.item) {
+                        pd.x = d.x;
+                        pd.y = d.y;
+                    }
+                    self.save_later();
+                }
+                None => {
+                    d.y = y;
+                    d.fall = Some((vx, vy, seg));
+                }
+            }
+            self.draw_deco(&mut d, 0);
+            self.decos.insert(k, d);
+        }
+        // tractor beam: the note flies to the pet and fades
+        let mut k = 0;
+        while k < self.popups.len() {
+            let Some(pid) = self.popups[k].pull else {
+                k += 1;
+                continue;
+            };
+            busy = true;
+            let target = self.pet_index(pid).map(|i| {
+                let p = &self.pets[i];
+                (p.pet.body.x, p.pet.body.y - 24.0 * p.scale.max(1) as f32, p.scale.max(1) as f32)
+            });
+            let w = &mut self.popups[k].win;
+            let (cx, cy) = ((w.pos.0 + w.w / 2) as f32, (w.pos.1 + w.h / 2) as f32);
+            let Some((tx, ty, s)) = target else {
+                self.popups.remove(k);
+                continue;
+            };
+            let (dx, dy) = (tx - cx, ty - cy);
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist < 14.0 * s {
+                self.popups.remove(k);
+                continue;
+            }
+            let step = (260.0 * s * dt).min(dist);
+            let (nx, ny) = (cx + dx / dist * step, cy + dy / dist * step);
+            let alpha = (dist / (90.0 * s)).clamp(0.15, 1.0);
+            w.present((nx - w.w as f32 / 2.0).round() as i32, (ny - w.h as f32 / 2.0).round() as i32, (alpha * 255.0) as u8);
+            k += 1;
+        }
+        // ceiling drops
+        let mut k = 0;
+        while k < self.fallers.len() {
+            busy = true;
+            let f = &mut self.fallers[k];
+            let g = self.cfg.movement.gravity_strength.max(100.0) * f.s as f32;
+            f.vy = (f.vy + g * dt).min(1500.0 * f.s as f32);
+            let (y0, y1, x) = (f.y, f.y + f.vy * dt, f.x);
+            let bottom = self.work_at(x as i32, y0 as i32).bottom as f32;
+            match self.floor_below(x, y0, y1, None).or((y1 >= bottom).then_some(bottom)) {
+                Some(fy) => {
+                    let f = self.fallers.remove(k);
+                    self.fx.land(&f.foot, f.x, fy.round() as i32, f.s as i32);
+                    self.fx_soon();
+                }
+                None => {
+                    let f = &mut self.fallers[k];
+                    f.y = y1;
+                    let (wx, wy) = (f.x as i32 - f.win.w / 2, (f.y as i32) - f.win.h);
+                    f.win.move_to(wx, wy);
+                    k += 1;
+                }
+            }
+        }
+        busy
     }
 
     fn stat(&mut self, i: usize, k: StatKind) {
@@ -1398,7 +1697,7 @@ impl App {
         let mut win = self.text_box(text, true, s).render(&self.class);
         let (px, py) = self.place(win.w, win.h, x as i32 - win.w / 2, y as i32 - win.h);
         win.present(px, py, 255);
-        self.popups.push(Popup { win, kind, bub: None });
+        self.popups.push(Popup { win, kind, bub: None, pull: None });
     }
 
     /// Speech bubble at a pet (or screen center) with icon and styled lines (alarm, gift,
@@ -1409,7 +1708,7 @@ impl App {
         let win = Layered::new(&self.class, body.w as i32, body.h as i32, false);
         let pet = i.and_then(|i| self.pets.get(i)).map(|p| p.pet.id);
         let bub = BubbleRt { pet, notice, scale: s, body, drawn: None };
-        self.popups.push(Popup { win, kind: PopKind::Bubble { until: unix_now() + secs }, bub: Some(Box::new(bub)) });
+        self.popups.push(Popup { win, kind: PopKind::Bubble { until: unix_now() + secs }, bub: Some(Box::new(bub)), pull: None });
         self.layout_bubbles();
         self.schedule_popups();
     }
@@ -1542,7 +1841,7 @@ impl App {
         }
         let (px, py) = self.place(w, h, x as i32 - w / 2, y as i32 - h);
         win.present(px, py, 255);
-        self.popups.push(Popup { win, kind: PopKind::Meme, bub: None });
+        self.popups.push(Popup { win, kind: PopKind::Meme, bub: None, pull: None });
     }
 
     fn spawn_gift(&mut self) {
@@ -1582,7 +1881,7 @@ impl App {
         let gx = p.x as i32 + if self.pets[i].pet.facing > 0 { 12 * s } else { -24 * s };
         let (px, py) = self.place(w, h, gx, p.y as i32 - h);
         win.present(px, py, 255);
-        self.popups.push(Popup { win, kind: PopKind::Gift, bub: None });
+        self.popups.push(Popup { win, kind: PopKind::Gift, bub: None, pull: None });
         let msg = tr(&self.i18n, self.lang, "gift.ready").to_string();
         self.notify(Some(i), Notice::with(Icon::Gift, &msg), 5.0);
     }

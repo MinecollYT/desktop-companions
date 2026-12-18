@@ -7,6 +7,7 @@
 //! default, relative to the app's asset folder (`base_dir == None`).
 
 use crate::collect::StatKind;
+use crate::traits::Traits;
 use crate::{Error, load_toml};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -146,6 +147,25 @@ pub const STANDARD_ANIMS: &[(&str, u32, u32, f32, bool)] = &[
     ("bounce", 18, 4, 8.0, true),
     ("juggle", 19, 6, 8.0, true),
     ("sneeze", 20, 6, 6.0, false),
+    // Species actions, jump, hop (personalities)
+    ("groom", 21, 6, 4.0, true),
+    ("knead", 22, 4, 4.0, true),
+    ("swat", 23, 4, 8.0, false),
+    ("box", 24, 4, 2.0, true),
+    ("belly", 25, 4, 3.0, true),
+    ("splash", 26, 4, 8.0, true),
+    ("slide", 27, 2, 6.0, true),
+    ("cuddle", 28, 4, 3.0, true),
+    ("hop", 29, 6, 8.0, true),
+    ("tongue", 30, 8, 6.0, false),
+    ("dig", 31, 6, 4.0, false),
+    ("shell", 32, 4, 8.0, true),
+    ("beam_out", 33, 6, 10.0, false),
+    ("beam_in", 34, 6, 10.0, false),
+    ("tractor", 35, 4, 8.0, true),
+    ("think", 36, 6, 3.0, true),
+    ("drip", 37, 4, 4.0, false),
+    ("jump", 38, 2, 8.0, true),
 ];
 
 /// How the footprint trail is laid.
@@ -272,8 +292,31 @@ pub fn parse_color(s: &str) -> Option<[u8; 4]> {
 
 /// Animations appended after the original layout and their fallback, if a
 /// pet definition doesn't name them (old mods don't have the row in the sheet).
-pub const LATE_ANIMS: &[(&str, &str)] =
-    &[("watch", "sit"), ("read", "play"), ("bounce", "play"), ("juggle", "play"), ("sneeze", "play")];
+pub const LATE_ANIMS: &[(&str, &str)] = &[
+    ("watch", "sit"),
+    ("read", "play"),
+    ("bounce", "play"),
+    ("juggle", "play"),
+    ("sneeze", "play"),
+    ("groom", "sit"),
+    ("knead", "sit"),
+    ("swat", "bite"),
+    ("box", "sit"),
+    ("belly", "happy"),
+    ("splash", "happy"),
+    ("slide", "walk"),
+    ("cuddle", "happy"),
+    ("hop", "walk"),
+    ("tongue", "eat"),
+    ("dig", "sit"),
+    ("shell", "carry"),
+    ("beam_out", "idle"),
+    ("beam_in", "idle"),
+    ("tractor", "play"),
+    ("think", "look"),
+    ("drip", "ceiling"),
+    ("jump", "fall"),
+];
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -294,6 +337,8 @@ pub struct AnimalDef {
     /// Color variants (`[[animal.variant]]`). Empty = only the colors of the sheet.
     #[serde(rename = "variant")]
     pub variants: Vec<ColorVariant>,
+    /// Personality and abilities (`[animal.traits]`). Missing = defaults (no jumping, climbing as before).
+    pub traits: Traits,
     #[serde(skip)]
     pub base_dir: Option<PathBuf>,
 }
@@ -311,6 +356,7 @@ impl Default for AnimalDef {
             sounds: BTreeMap::new(),
             footprint: FootprintDef::default(),
             variants: Vec::new(),
+            traits: Traits::default(),
             base_dir: None,
         }
     }
@@ -367,6 +413,7 @@ impl AnimalDef {
         for list in self.sounds.values_mut() {
             list.truncate(MAX_VARIANTS);
         }
+        self.traits.sanitize();
         self.variants.retain(|v| !v.id.is_empty());
         self.variants.truncate(MAX_COLOR_VARIANTS);
         for v in &mut self.variants {

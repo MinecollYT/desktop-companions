@@ -94,11 +94,13 @@ pub struct Body {
     pub vy: f32,
     pub contact: Contact,
     pub held: bool,
+    /// Jump in flight: passes walls and ceilings and lands only on a floor (cleared on contact).
+    pub through: bool,
 }
 
 impl Body {
     pub fn new(x: f32, y: f32) -> Body {
-        Body { x, y, vx: 0.0, vy: 0.0, contact: Contact::Air, held: false }
+        Body { x, y, vx: 0.0, vy: 0.0, contact: Contact::Air, held: false, through: false }
     }
 
     pub fn on_ground(&self) -> bool {
@@ -117,6 +119,7 @@ impl Body {
     }
 
     pub fn attach(&mut self, s: &Segment, side: i8) {
+        self.through = false;
         self.vx = 0.0;
         self.vy = 0.0;
         let last = [s.x, s.y];
@@ -145,6 +148,7 @@ impl Body {
 
     pub fn grab(&mut self) {
         self.held = true;
+        self.through = false;
         self.contact = Contact::Air;
         self.vx = 0.0;
         self.vy = 0.0;
@@ -252,9 +256,9 @@ impl Body {
         let (ox, oy) = (self.x, self.y);
         let (mut nx, mut ny) = (ox + self.vx * dt, oy + self.vy * dt);
 
-        // Walls: bounce off
+        // Walls: bounce off (not during a jump onto an edge)
         let mid = (oy + ny) * 0.5 - p.height * 0.5;
-        for s in segs.iter().filter(|s| s.kind == SegKind::Wall && p.usable(s)) {
+        for s in segs.iter().filter(|s| !self.through && s.kind == SegKind::Wall && p.usable(s)) {
             let crosses = (ox < s.x && nx >= s.x) || (ox > s.x && nx <= s.x);
             if crosses && s.spans_y(mid) {
                 nx = s.x - (nx - ox).signum() * EPS;
@@ -263,7 +267,7 @@ impl Body {
         }
 
         // Ceiling: head bumps
-        if self.vy < 0.0 {
+        if self.vy < 0.0 && !self.through {
             for s in segs.iter().filter(|s| s.kind == SegKind::Ceiling && p.usable(s)) {
                 let (oh, nh) = (oy - p.height, ny - p.height);
                 if oh >= s.y - EPS && nh <= s.y && s.spans_x(nx) {
@@ -314,6 +318,40 @@ pub fn top_of_wall(segs: &[Segment], wall: &Segment, ceiling_ok: bool, p: &PhysP
     let ceil = segs.iter().filter(|s| s.kind == SegKind::Ceiling).find(near);
     let floor = segs.iter().filter(|s| s.kind == SegKind::Floor).find(near);
     if ceiling_ok { ceil.or(floor) } else { floor }.copied()
+}
+
+/// Reachable floor for a jump from the foot point (x, y): higher by `min_h..=max_h`, horizontally at most
+/// `max_dx` away (gap to the nearest end), not the current segment, at least `2 * inset` long.
+/// Returns the segment and the landing x (`inset` away from its ends). The nearest wins.
+#[allow(clippy::too_many_arguments)]
+pub fn jump_target(segs: &[Segment], x: f32, y: f32, cur: Option<u64>, min_h: f32, max_h: f32, max_dx: f32, inset: f32, p: &PhysParams) -> Option<(Segment, f32)> {
+    let mut best: Option<(f32, Segment)> = None;
+    for s in segs.iter().filter(|s| s.kind == SegKind::Floor && p.usable(s) && Some(s.id) != cur) {
+        let h = y - s.y;
+        if h < min_h || h > max_h || s.len < 2.0 * inset {
+            continue;
+        }
+        let gap = if x < s.x { s.x - x } else if x > s.x + s.len { x - s.x - s.len } else { 0.0 };
+        if gap > max_dx {
+            continue;
+        }
+        let score = gap + h * 0.25;
+        if best.as_ref().is_none_or(|(b, _)| score < *b) {
+            best = Some((score, *s));
+        }
+    }
+    best.map(|(_, s)| (s, x.clamp(s.x + inset, s.x + s.len - inset)))
+}
+
+/// Launch velocity for a jump from `from` to `to` (foot points, y down) under gravity `g`: the arc
+/// peaks `margin` above the higher of both points and comes down onto `to`.
+pub fn launch(g: f32, from: (f32, f32), to: (f32, f32), margin: f32) -> (f32, f32) {
+    let g = g.max(1.0);
+    let rise = (from.1 - to.1).max(0.0) + margin.max(1.0);
+    let drop = rise - (from.1 - to.1);
+    let vy = -(2.0 * g * rise).sqrt();
+    let t = (2.0 * rise / g).sqrt() + (2.0 * drop.max(0.0) / g).sqrt();
+    ((to.0 - from.0) / t.max(0.01), vy)
 }
 
 /// Wall at the end of a ceiling (for climbing down).
@@ -475,6 +513,34 @@ mod tests {
         let ev = run(&mut b, &[wall], &params(), 3.0);
         assert_eq!(ev[0], StepEvent::AtEnd(-1));
         assert_eq!(b.y, 0.0);
+    }
+
+    #[test]
+    fn jump_lands_on_target_over_window_wall() {
+        // Window 400..700, top at 900, side walls down to the floor at 1000; pet on the floor left of it.
+        let ground = floor(1, 0.0, 1000.0, 1920.0);
+        let top = Segment { id: 7, kind: SegKind::Floor, owner: Owner::Window(42), x: 400.0, y: 900.0, len: 300.0 };
+        let wall = Segment { id: 8, kind: SegKind::Wall, owner: Owner::Window(42), x: 400.0, y: 900.0, len: 100.0 };
+        let segs = [ground, top, wall];
+        let p = params();
+        let (t, tx) = jump_target(&segs, 350.0, 1000.0, Some(1), 8.0, 150.0, 120.0, 20.0, &p).unwrap();
+        assert_eq!(t.id, 7);
+        assert_eq!(tx, 420.0);
+        let mut b = Body::new(350.0, 1000.0);
+        b.attach(&ground, 0);
+        b.detach();
+        let (vx, vy) = launch(1000.0, (350.0, 1000.0), (tx, t.y), 12.0);
+        b.vx = vx;
+        b.vy = vy;
+        b.through = true;
+        let ev = run(&mut b, &segs, &p, 3.0);
+        assert!(matches!(ev[0], StepEvent::Landed(_)), "{ev:?}");
+        assert_eq!(b.contact_seg(), Some(7));
+        assert!((b.x - tx).abs() < 4.0, "{}", b.x);
+        assert!(!b.through);
+        // too high / too far: nothing
+        assert!(jump_target(&segs, 350.0, 1000.0, Some(1), 8.0, 90.0, 120.0, 20.0, &p).is_none());
+        assert!(jump_target(&segs, 100.0, 1000.0, Some(1), 8.0, 150.0, 120.0, 20.0, &p).is_none());
     }
 
     #[test]

@@ -99,6 +99,8 @@ pub struct MovementCfg {
     pub climb_chance: f32,
     pub ceiling: bool,
     pub gravity: bool,
+    /// Pets that can jump hop onto reachable window edges (and back down).
+    pub jump: bool,
     /// Walking speed in sprite pixels per second (multiplied by scale).
     pub walk_speed: f32,
     /// Gravity in sprite pixels per second^2 (multiplied by scale).
@@ -117,6 +119,12 @@ pub struct BehaviorCfg {
     /// Get offended when the toy is taken away.
     pub sulk_on_toy_taken: bool,
     pub interact_pets: bool,
+    /// Every species has its own temperament (`[animal.traits]`). Off = all decide alike.
+    pub personalities: bool,
+    /// Random naps in between (not only when you are away).
+    pub naps: bool,
+    /// Species actions (grooming, box, single file, hopping tongue, teleport ...).
+    pub species_actions: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -142,6 +150,8 @@ pub struct ChaosCfg {
     pub meme_folder: String,
     pub notes: bool,
     pub drag_windows: bool,
+    /// Claude drags in harmless fake error messages (a prank).
+    pub errors: bool,
     /// Minimum gap between two pranks.
     pub prank_cooldown_secs: f32,
 }
@@ -158,6 +168,12 @@ pub struct Weights {
     pub prank: u32,
     /// Watch the screen from behind (only on window edge/taskbar, switch self_play).
     pub watch: u32,
+    /// Random nap (switch `behavior.naps`).
+    pub nap: u32,
+    /// Jump onto a reachable edge (switch `movement.jump`, only species that can jump).
+    pub jump: u32,
+    /// One of the species' own actions (switch `behavior.species_actions`).
+    pub special: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -254,6 +270,7 @@ impl Default for MovementCfg {
             climb_chance: 0.4,
             ceiling: true,
             gravity: true,
+            jump: true,
             walk_speed: 24.0,
             gravity_strength: 900.0,
         }
@@ -270,6 +287,9 @@ impl Default for BehaviorCfg {
             chase_cursor: true,
             sulk_on_toy_taken: true,
             interact_pets: true,
+            personalities: true,
+            naps: true,
+            species_actions: true,
         }
     }
 }
@@ -297,6 +317,7 @@ impl Default for ChaosCfg {
             meme_folder: String::new(),
             notes: true,
             drag_windows: false,
+            errors: true,
             prank_cooldown_secs: 180.0,
         }
     }
@@ -304,7 +325,7 @@ impl Default for ChaosCfg {
 
 impl Default for Weights {
     fn default() -> Self {
-        Weights { idle: 30, walk: 40, sit: 15, play: 10, chase: 5, prank: 5, watch: 10 }
+        Weights { idle: 30, walk: 40, sit: 15, play: 10, chase: 5, prank: 5, watch: 10, nap: 6, jump: 6, special: 14 }
     }
 }
 
@@ -419,6 +440,8 @@ mod tests {
     fn missing_fields_use_defaults() {
         let c = Config::from_toml("scale = 4.0\n[mouse]\nbite = false\n").unwrap();
         assert_eq!(c.scale, 4.0);
+        assert!(c.behavior.personalities && c.behavior.naps && c.behavior.species_actions);
+        assert!(c.movement.jump && c.chaos.errors);
         assert!(!c.mouse.bite);
         assert!(c.mouse.pet);
         assert_eq!(c.weights, Weights::default());

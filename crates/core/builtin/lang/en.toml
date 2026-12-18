@@ -13,6 +13,26 @@ notes = [
   "I saw what you typed.",
 ]
 
+# Fake error messages (Claude). Mods can add more in mods/<name>/lang/<code>.toml.
+errors = [
+  "Error 418: I'm a teapot.",
+  "Stack overflow: too many cookies.",
+  "Error 404: Motivation not found.",
+  "coffee.exe is not responding.",
+  "Segmentation fault: snack memory empty.",
+  "Warning: too much work. Please take a break.",
+  "Error 503: Taking a nap right now.",
+  "NullPointerException: There was a cookie here.",
+  "Unexpected semicolon on line Friday.",
+  "Error 200: Everything is fine. Just saying hi.",
+  "Memory almost full: too many ideas.",
+  "Build failed: not enough cuddles.",
+  "Error 42: Question unknown.",
+  "Keyboard not found. Press F1 to continue.",
+  "Timeout: end of workday detected.",
+  "Error 1337: You're too cool for this PC.",
+]
+
 [app]
 name = "Desktop Companions"
 
@@ -129,6 +149,7 @@ rubber_duck = "Rubber Duck"
 snowglobe = "Snow Globe"
 plant = "Plant"
 lava_lamp = "Lava Lamp"
+box = "Cardboard Box"
 
 [ach]
 first_pet = "First Contact"
@@ -200,6 +221,7 @@ windows_and_taskbar = "Stand on windows and taskbar"
 climb = "Climb edges"
 ceiling = "Walk on the ceiling"
 gravity = "Gravity"
+jump = "Jump onto windows"
 behavior = "Behavior"
 react_typing = "React to typing"
 sleep_when_idle = "Sleep when you are away"
@@ -207,6 +229,9 @@ self_play = "Keep itself busy"
 chase_cursor = "Chase the cursor"
 sulk_on_toy_taken = "Sulk when the toy is taken"
 interact_pets = "Companions interact"
+personalities = "Pet personalities"
+naps = "Naps in between"
+species_actions = "Species actions"
 mouse = "Mouse"
 pet_mouse = "Petting"
 feed_mouse = "Feeding"
@@ -220,8 +245,12 @@ memes = "Bring memes and pictures"
 meme_folder = "Picture folder"
 notes = "Bring sticky notes"
 drag_windows = "Drag windows around"
+errors = "Bring error messages (Claude)"
 sound = "Sound"
 animal_sounds = "Animal sounds"
+
+[errwin]
+title = "ERROR"
 
 [gift]
 ready = "A gift is waiting!"

@@ -974,6 +974,7 @@ impl SettingsView {
             .child(self.toggle("wnd", "settings.windows_and_taskbar", |c| &mut c.movement.windows_and_taskbar, cx))
             .child(self.toggle("climb", "settings.climb", |c| &mut c.movement.climb, cx))
             .child(self.toggle("ceil", "settings.ceiling", |c| &mut c.movement.ceiling, cx))
+            .child(self.toggle("jump", "settings.jump", |c| &mut c.movement.jump, cx))
             .child(self.toggle("grav", "settings.gravity", |c| &mut c.movement.gravity, cx));
         let mood = self
             .panel(self.t("ui.behavior.mood"))
@@ -983,7 +984,10 @@ impl SettingsView {
             .child(self.toggle("self", "settings.self_play", |c| &mut c.behavior.self_play, cx))
             .child(self.toggle("chase", "settings.chase_cursor", |c| &mut c.behavior.chase_cursor, cx))
             .child(self.toggle("sulk", "settings.sulk_on_toy_taken", |c| &mut c.behavior.sulk_on_toy_taken, cx))
-            .child(self.toggle("inter", "settings.interact_pets", |c| &mut c.behavior.interact_pets, cx));
+            .child(self.toggle("inter", "settings.interact_pets", |c| &mut c.behavior.interact_pets, cx))
+            .child(self.toggle("persona", "settings.personalities", |c| &mut c.behavior.personalities, cx))
+            .child(self.toggle("naps", "settings.naps", |c| &mut c.behavior.naps, cx))
+            .child(self.toggle("species", "settings.species_actions", |c| &mut c.behavior.species_actions, cx));
         let mouse = self
             .panel(self.t("settings.mouse"))
             .w(px(HALF_W))
@@ -1021,7 +1025,8 @@ impl SettingsView {
             )
             .child(notes)
             .child(self.opt_row().justify_end().child(notes_btn))
-            .child(self.toggle("dragw", "settings.drag_windows", |c| &mut c.chaos.drag_windows, cx));
+            .child(self.toggle("dragw", "settings.drag_windows", |c| &mut c.chaos.drag_windows, cx))
+            .child(self.toggle("errors", "settings.errors", |c| &mut c.chaos.errors, cx));
         vec![
             self.h1(self.t("ui.tab.behavior")).into_any_element(),
             masonry(vec![(movement, 5), (mood, 8), (mouse, 6), (chaos, 8)]).into_any_element(),

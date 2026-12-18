@@ -13,6 +13,26 @@ notes = [
   "Ich hab gesehen, was du getippt hast.",
 ]
 
+# Fake error messages (Claude). Mods can add more in mods/<name>/lang/<code>.toml.
+errors = [
+  "Error 418: Ich bin eine Teekanne.",
+  "Stack Overflow: zu viele Kekse.",
+  "Fehler 404: Motivation nicht gefunden.",
+  "kaffee.exe reagiert nicht.",
+  "Segmentation fault: Snack-Speicher leer.",
+  "Warnung: zu viel Arbeit. Bitte Pause machen.",
+  "Fehler 503: Mache gerade ein Nickerchen.",
+  "NullPointerException: Hier war vorhin ein Keks.",
+  "Unerwartetes Semikolon in Zeile Freitag.",
+  "Fehler 200: Alles okay. Wollte nur Hallo sagen.",
+  "Speicher fast voll: zu viele Ideen.",
+  "Build fehlgeschlagen: zu wenig Kuscheln.",
+  "Fehler 42: Frage unbekannt.",
+  "Tastatur nicht gefunden. Drücke F1 zum Fortfahren.",
+  "Zeitüberschreitung: Feierabend erkannt.",
+  "Fehler 1337: Du bist zu cool für diesen PC.",
+]
+
 [app]
 name = "Desktop Companions"
 
@@ -129,6 +149,7 @@ rubber_duck = "Quietscheente"
 snowglobe = "Schneekugel"
 plant = "Pflanze"
 lava_lamp = "Lavalampe"
+box = "Karton"
 
 [ach]
 first_pet = "Erstkontakt"
@@ -200,6 +221,7 @@ windows_and_taskbar = "Auf Fenstern und Taskleiste stehen"
 climb = "An Kanten klettern"
 ceiling = "An der Decke laufen"
 gravity = "Schwerkraft"
+jump = "Auf Fenster springen"
 behavior = "Verhalten"
 react_typing = "Auf Tippen reagieren"
 sleep_when_idle = "Schlafen, wenn du weg bist"
@@ -207,6 +229,9 @@ self_play = "Sich selbst beschäftigen"
 chase_cursor = "Cursor jagen"
 sulk_on_toy_taken = "Beleidigt, wenn Spielzeug weg ist"
 interact_pets = "Begleiter interagieren"
+personalities = "Tier-Persönlichkeiten"
+naps = "Nickerchen zwischendurch"
+species_actions = "Arteigene Aktionen"
 mouse = "Maus"
 pet_mouse = "Streicheln"
 feed_mouse = "Füttern"
@@ -220,8 +245,12 @@ memes = "Memes und Bilder bringen"
 meme_folder = "Bilderordner"
 notes = "Notizzettel bringen"
 drag_windows = "Fenster herumziehen"
+errors = "Fehlermeldungen bringen (Claude)"
 sound = "Sound"
 animal_sounds = "Tiergeräusche"
+
+[errwin]
+title = "FEHLER"
 
 [gift]
 ready = "Ein Geschenk wartet!"

@@ -560,6 +560,40 @@ impl Fx {
         Self::spray(l, &mut self.rng, ps, n, x, edge, 0.0, s, t, true);
     }
 
+    /// Short burst of particles of one kind and color set (puddle splash, crumbs of an eaten note).
+    pub fn burst(&mut self, kind: ParticleKind, colors: &[u32], n: u32, x: f32, edge: i32, s: i32) {
+        let ps = PartSpec { kind, colors: colors.to_vec(), count: n };
+        let t = self.now();
+        let l = Self::layer(&mut self.layers, edge, x as i32, self.sampler);
+        Self::spray(l, &mut self.rng, &ps, n, x, edge, 0.0, s, t, true);
+    }
+
+    /// Short-lived puddle (flat water stamp) on the edge, `life` in seconds.
+    pub fn puddle(&mut self, x: f32, edge: i32, s: i32, life: f32) {
+        let img = Rc::new(puddle_img());
+        let t = self.now();
+        let left = x.round() as i32 - img.w as i32 * s / 2;
+        let st = Stamp {
+            x: left,
+            y: edge - s,
+            s,
+            mirror: false,
+            flip: false,
+            alpha: 0.9,
+            cut_l: 0,
+            cut_r: 0,
+            cut_top: false,
+            smear: 0,
+            seed: self.rng.next_u32(),
+            born: t,
+            life,
+            img: img.clone(),
+        };
+        let l = Self::layer(&mut self.layers, edge, left, self.sampler);
+        l.reserve(left, left + img.w as i32 * s, s);
+        l.push_stamp(st);
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn spray(l: &mut Layer, r: &mut Rng, ps: &PartSpec, n: u32, x: f32, edge: i32, back: f32, s: i32, t: f32, big: bool) {
         if ps.colors.is_empty() {
@@ -638,6 +672,29 @@ impl Fx {
     pub fn clear(&mut self) {
         self.layers.clear();
     }
+}
+
+/// Water puddle, 18 x 3 sprite pixels.
+fn puddle_img() -> Image {
+    const ROWS: [&str; 3] = ["...aabbbbbbbbaa...", ".abbbccbbbbbbbbba.", "aabbbbbbbbbbccbbaa"];
+    let mut img = Image::new(18, 3);
+    for (y, row) in ROWS.iter().enumerate() {
+        for (x, ch) in row.bytes().enumerate() {
+            let c = match ch {
+                b'a' => premul(0x7f, 0xb8, 0xdc, 200),
+                b'b' => premul(0x9f, 0xd3, 0xef, 230),
+                b'c' => premul(0xe4, 0xf4, 0xfc, 255),
+                _ => 0,
+            };
+            img.px[y * 18 + x] = c;
+        }
+    }
+    img
+}
+
+/// Water drop colors (splash), premultiplied.
+pub fn water() -> [u32; 3] {
+    [premul(0x9f, 0xd3, 0xef, 255), premul(0xc9, 0xe8, 0xf8, 255), premul(0x7f, 0xb8, 0xdc, 255)]
 }
 
 /// Colors from the mod definition (invalid ones are ignored).

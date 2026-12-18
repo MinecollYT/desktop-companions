@@ -15,9 +15,10 @@ pub mod paths;
 pub mod physics;
 pub mod rng;
 pub mod timers;
+pub mod traits;
 pub mod variant;
 
-pub use behavior::{Action, Anim, Input, MouseEvent, Nearby, Pet, SoundEvent, State};
+pub use behavior::{Action, Anim, Goal, Input, MouseEvent, Nearby, Pet, SoundEvent, Spot, SpotKind, State};
 pub use collect::{BuyError, GiftResult, SaveState, StatKind};
 pub use config::Config;
 pub use i18n::{I18n, Lang};
@@ -25,6 +26,7 @@ pub use mods::{AnimDef, AnimalDef, Catalog, ColorVariant, FootMode, FootprintDef
 pub use physics::{Body, Contact, Owner, SegKind, Segment};
 pub use rng::Rng;
 pub use timers::{Alarm, EscHold, FocusTimer, Reminder};
+pub use traits::{Persona, Special, Traits};
 pub use variant::Recolor;
 
 use std::{fmt, fs, io, path::Path};

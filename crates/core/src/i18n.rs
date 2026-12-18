@@ -35,6 +35,7 @@ pub struct I18n {
     main: HashMap<String, String>,
     en: HashMap<String, String>,
     notes: Vec<String>,
+    errors: Vec<String>,
 }
 
 impl I18n {
@@ -54,7 +55,7 @@ impl I18n {
                 load_file(&mut main, &dir.join("lang").join("de.toml"), &mut warn);
             }
         }
-        let mut i = I18n { main, en, notes: Vec::new() };
+        let mut i = I18n { main, en, notes: Vec::new(), errors: Vec::new() };
         i.collect_notes();
         (i, warn)
     }
@@ -89,16 +90,28 @@ impl I18n {
         self.get(&self.notes[seed as usize % self.notes.len()])
     }
 
+    /// Text of a fake error message (Claude's prank) picked by a random number.
+    pub fn error_text(&self, seed: u32) -> &str {
+        if self.errors.is_empty() {
+            return "";
+        }
+        self.get(&self.errors[seed as usize % self.errors.len()])
+    }
+
     /// Texts of the selected language, otherwise EN.
     fn collect_notes(&mut self) {
-        let pick = |m: &HashMap<String, String>| {
-            let mut k: Vec<String> = m.keys().filter(|k| k.starts_with("notes.")).cloned().collect();
+        let pick = |m: &HashMap<String, String>, prefix: &str| {
+            let mut k: Vec<String> = m.keys().filter(|k| k.starts_with(prefix)).cloned().collect();
             k.sort();
             k
         };
-        self.notes = pick(&self.main);
+        self.notes = pick(&self.main, "notes.");
         if self.notes.is_empty() {
-            self.notes = pick(&self.en);
+            self.notes = pick(&self.en, "notes.");
+        }
+        self.errors = pick(&self.main, "errors.");
+        if self.errors.is_empty() {
+            self.errors = pick(&self.en, "errors.");
         }
     }
 }
@@ -181,6 +194,7 @@ mod tests {
                 }
             }
             assert!(!i.note(0).is_empty());
+            assert!(!i.error_text(0).is_empty());
         }
     }
 
@@ -192,8 +206,8 @@ mod tests {
         flatten_into(&mut en, BUILTIN_EN).unwrap();
         let mut missing: Vec<_> = en.keys().filter(|k| !de.contains_key(*k)).collect();
         missing.extend(de.keys().filter(|k| !en.contains_key(*k)));
-        // Sticky notes may differ in count per language
-        missing.retain(|k| !k.starts_with("notes."));
+        // Sticky notes and fake errors may differ in count per language
+        missing.retain(|k| !k.starts_with("notes.") && !k.starts_with("errors."));
         assert!(missing.is_empty(), "{missing:?}");
     }
 }

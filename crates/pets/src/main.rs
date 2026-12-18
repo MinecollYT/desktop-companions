@@ -9,6 +9,7 @@
 mod app;
 mod assets;
 mod bubble;
+mod errwin;
 mod fx;
 mod gfx;
 mod layered;
