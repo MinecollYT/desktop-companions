@@ -100,11 +100,14 @@ pub struct AnimDef {
     /// Pro Frame. Kuerzer als `frames` = letzter Eintrag gilt weiter,
     /// leer = `default_anchors` des Tiers.
     pub anchors: Vec<Anchors>,
+    /// Frames, in denen ein Fuss aufsetzt (walk/run): Fussabdruck und Partikel genau dann.
+    /// Leer = Abdruecke nach Laufstrecke (`footprint.spacing`).
+    pub contact: Vec<u32>,
 }
 
 impl Default for AnimDef {
     fn default() -> Self {
-        AnimDef { row: 0, frames: 1, fps: 6.0, looped: true, view: View::Front, anchors: Vec::new() }
+        AnimDef { row: 0, frames: 1, fps: 6.0, looped: true, view: View::Front, anchors: Vec::new(), contact: Vec::new() }
     }
 }
 
@@ -151,23 +154,92 @@ pub enum FootMode {
     Trail,
 }
 
-/// Fussspur eines Tiers. Sprite nach rechts gezeichnet (links spiegelt die App),
-/// Unterkante liegt auf dem Boden, x-Mitte auf der Tierposition. Eingebaute Spuren sind perspektivisch
-/// (Boden von schraeg vorne) und enthalten ein Fusspaar (links hinten, rechts vorne, halber Schritt
-/// versetzt), daher ist `spacing` ein ganzer Schritt.
+/// Fussspur eines Tiers. Sprite nach rechts gezeichnet (links spiegelt die App), x-Mitte auf der
+/// Tierposition.
+///
+/// - Ohne `variants` (alte Mods): `sprite` ist ein ganzer Abdruck, Unterkante auf dem Boden.
+/// - Mit `variants` (eingebaut): je Variante ein einzelner, flacher Fuss (2-4 px hoch, Boden von
+///   schraeg vorne). Die App legt ihn direkt auf die Kante, wechselt linker/rechter Fuss (rechts =
+///   vertikal gespiegelt, eine Reihe naeher) und variiert Deckkraft, Versatz, Anschnitt und Schmierer.
+///   Bei `trail` sind die Varianten Kacheln (Breite = `spacing`), nach Dicke sortiert; die App
+///   wechselt zwischen Nachbarn, damit die Dicke weich schwankt.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct FootprintDef {
     pub sprite: String,
+    pub variants: Vec<String>,
     pub mode: FootMode,
-    /// Abstand in Sprite-Pixeln (wird mit der Groesse skaliert).
+    /// Abstand in Sprite-Pixeln (wird mit der Groesse skaliert). Bei Kontakt-Frames (`AnimDef::contact`)
+    /// nur noch fuer `trail` genutzt.
     pub spacing: f32,
+    /// Partikel beim Aufsetzen eines Fusses und bei der Landung. Fehlt = keine.
+    pub particles: Option<ParticleDef>,
 }
 
 impl Default for FootprintDef {
     fn default() -> Self {
-        FootprintDef { sprite: "items/footprint.png".into(), mode: FootMode::Step, spacing: 10.0 }
+        FootprintDef {
+            sprite: "items/footprint.png".into(),
+            variants: Vec::new(),
+            mode: FootMode::Step,
+            spacing: 10.0,
+            particles: None,
+        }
     }
+}
+
+impl FootprintDef {
+    /// Sprites, aus denen ein Abdruck gewaehlt wird (Varianten, sonst `sprite`).
+    pub fn sprites(&self) -> &[String] {
+        if self.variants.is_empty() { std::slice::from_ref(&self.sprite) } else { &self.variants }
+    }
+}
+
+/// Art der Partikel (bestimmt Flugbahn, Liegenbleiben, Leuchten).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ParticleKind {
+    /// Wassertropfen: spritzen hoch, fallen schnell, kurz liegen.
+    #[default]
+    Drop,
+    /// Matsch: schwerer, flacher, bleibt laenger liegen.
+    Mud,
+    /// Staub: leicht, treibt nach hinten, verblasst in der Luft.
+    Dust,
+    /// Sand: kleine Koerner, fallen und liegen kurz.
+    Sand,
+    /// Schleimtropfen: zaeh, bleiben am laengsten liegen.
+    Slime,
+    /// Funken: leuchten, kaum Schwerkraft, verloeschen ohne Liegenbleiben.
+    Spark,
+    /// Kruemel: kleine Brocken, liegen kurz.
+    Crumb,
+}
+
+/// Partikel einer Fussspur. Farben als "#rrggbb" oder "#rrggbbaa".
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct ParticleDef {
+    pub kind: ParticleKind,
+    pub colors: Vec<String>,
+    /// Partikel pro Schritt (Gehen etwa so viele, Rennen etwas mehr, Landung dreimal so viele).
+    pub count: u32,
+}
+
+impl Default for ParticleDef {
+    fn default() -> Self {
+        ParticleDef { kind: ParticleKind::Drop, colors: Vec::new(), count: 4 }
+    }
+}
+
+/// "#rrggbb" oder "#rrggbbaa" nach [r, g, b, a].
+pub fn parse_color(s: &str) -> Option<[u8; 4]> {
+    let h = s.strip_prefix('#')?;
+    if !(h.len() == 6 || h.len() == 8) || !h.is_ascii() {
+        return None;
+    }
+    let b = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some([b(0)?, b(2)?, b(4)?, if h.len() == 8 { b(6)? } else { 255 }])
 }
 
 /// Nach dem urspruenglichen Layout angehaengte Animationen und ihr Ersatz, falls eine
@@ -252,6 +324,7 @@ impl AnimalDef {
                 looped,
                 view: View::Front,
                 anchors: Vec::new(),
+                contact: Vec::new(),
             });
         }
     }
@@ -545,7 +618,16 @@ id = "noslot"
             assert_eq!(w.row, 16);
             assert_eq!(w.anchors.len() as u32, w.frames);
             assert!(!a.footprint.sprite.is_empty());
+            // Fussspuren: mind. 3 Varianten, Partikel, Kontakt-Frames fuer walk/run
+            assert!(a.footprint.variants.len() >= 3, "{}", a.id);
+            let p = a.footprint.particles.as_ref().unwrap_or_else(|| panic!("{} ohne Partikel", a.id));
+            assert!(p.count > 0 && !p.colors.is_empty() && p.colors.iter().all(|c| parse_color(c).is_some()), "{}", a.id);
+            for m in ["walk", "run"] {
+                let an = &a.anims[m];
+                assert!(!an.contact.is_empty() && an.contact.iter().all(|&f| f < an.frames), "{} {m}", a.id);
+            }
         }
+        assert_eq!(c.animal("alien").unwrap().footprint.particles.as_ref().unwrap().kind, ParticleKind::Spark);
         assert_eq!(c.animal("slime").unwrap().footprint.mode, FootMode::Trail);
         assert_eq!(c.animal("cat").unwrap().footprint.mode, FootMode::Step);
     }
@@ -591,10 +673,39 @@ pivot = [4, 7]
         assert_eq!(a.anims["watch"], a.anims["sit"]);
         assert_eq!(a.view("walk"), View::Front);
         assert_eq!(a.footprint, FootprintDef::default());
+        assert_eq!(a.footprint.sprites(), &["items/footprint.png".to_string()]);
+        assert!(a.anims["walk"].contact.is_empty());
         let h = c.item("plain_hat").unwrap();
         for v in [View::Front, View::Side, View::Back] {
             assert_eq!(h.view_sprite(v), Some(("hat.png", [4, 7], false)));
         }
+    }
+
+    #[test]
+    fn colors_and_new_footprint_format() {
+        assert_eq!(parse_color("#a0b1c2"), Some([0xa0, 0xb1, 0xc2, 255]));
+        assert_eq!(parse_color("#a0b1c280"), Some([0xa0, 0xb1, 0xc2, 0x80]));
+        assert_eq!(parse_color("a0b1c2"), None);
+        assert_eq!(parse_color("#zzzzzz"), None);
+        let mut c = Catalog::builtin();
+        c.merge_str(
+            r##"
+[[animal]]
+id = "neu"
+sheet = "neu.png"
+footprint = { sprite = "a.png", variants = ["a.png", "b.png"], mode = "step", spacing = 9.0, particles = { kind = "dust", colors = ["#ffffff"], count = 3 } }
+[animal.anims.walk]
+row = 1
+frames = 4
+contact = [0, 2]
+"##,
+            None,
+        )
+        .unwrap();
+        let a = c.animal("neu").unwrap();
+        assert_eq!(a.footprint.sprites().len(), 2);
+        assert_eq!(a.footprint.particles.as_ref().unwrap().kind, ParticleKind::Dust);
+        assert_eq!(a.anims["walk"].contact, vec![0, 2]);
     }
 
     #[test]

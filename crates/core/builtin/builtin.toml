@@ -14,7 +14,7 @@ sheet = "animals/alien_sheet.png"
 speed = 1.0
 default_anchors = { head = [16, 8], eyes = [16, 13], neck = [16, 23], body = [16, 27] }
 sounds = { happy = ["sounds/alien/happy.ogg"], angry = ["sounds/alien/angry.ogg"], idle = ["sounds/alien/idle.ogg"], eat = ["sounds/alien/eat.ogg"], bite = ["sounds/alien/bite.ogg"], sleep = ["sounds/alien/sleep.ogg"], land = ["sounds/alien/land.ogg"] }
-footprint = { sprite = "items/footprints/alien.png", mode = "step", spacing = 14.0 }
+footprint = { sprite = "items/footprints/alien_0.png", variants = ["items/footprints/alien_0.png", "items/footprints/alien_1.png", "items/footprints/alien_2.png", "items/footprints/alien_3.png"], mode = "step", spacing = 14.0, particles = { kind = "spark", colors = ["#fff09a", "#8ddcb8", "#c8ffe8"], count = 4 } }
 
 [animal.anims.idle]
 row = 0
@@ -38,6 +38,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [18, 8], eyes = [23, 13], neck = [18, 23], body = [16, 27] },
   { head = [18, 6], eyes = [23, 11], neck = [18, 22], body = [16, 26] },
@@ -51,6 +52,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [19, 9], eyes = [24, 14], neck = [19, 23], body = [17, 27] },
   { head = [19, 5], eyes = [24, 10], neck = [19, 21], body = [17, 25] },
@@ -194,6 +196,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [18, 8], eyes = [23, 13], neck = [18, 23], body = [16, 27] },
   { head = [18, 6], eyes = [23, 11], neck = [18, 22], body = [16, 26] },
@@ -236,7 +239,7 @@ sheet = "animals/duck_sheet.png"
 speed = 1.0
 default_anchors = { head = [16, 7], eyes = [16, 11], neck = [16, 20], body = [16, 24] }
 sounds = { happy = ["sounds/duck/quack1.ogg", "sounds/duck/quack2.ogg"], angry = ["sounds/duck/honk.ogg"], idle = ["sounds/duck/quack1.ogg"], eat = ["sounds/duck/eat.ogg"], bite = ["sounds/duck/honk.ogg"], sleep = ["sounds/duck/sleep.ogg"], land = ["sounds/duck/land.ogg"] }
-footprint = { sprite = "items/footprints/duck.png", mode = "step", spacing = 16.0 }
+footprint = { sprite = "items/footprints/duck_0.png", variants = ["items/footprints/duck_0.png", "items/footprints/duck_1.png", "items/footprints/duck_2.png", "items/footprints/duck_3.png"], mode = "step", spacing = 16.0, particles = { kind = "drop", colors = ["#9fd3ef", "#c9e8f8", "#7fb8dc"], count = 4 } }
 
 [animal.anims.idle]
 row = 0
@@ -260,6 +263,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [20, 7], eyes = [23, 11], neck = [22, 20], body = [14, 24] },
   { head = [20, 5], eyes = [23, 9], neck = [22, 19], body = [14, 23] },
@@ -273,6 +277,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [21, 8], eyes = [24, 12], neck = [23, 20], body = [15, 24] },
   { head = [21, 4], eyes = [24, 8], neck = [23, 18], body = [15, 22] },
@@ -416,6 +421,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [20, 7], eyes = [23, 11], neck = [22, 20], body = [14, 24] },
   { head = [20, 5], eyes = [23, 9], neck = [22, 19], body = [14, 23] },
@@ -458,7 +464,7 @@ sheet = "animals/crab_sheet.png"
 speed = 1.2
 default_anchors = { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] }
 sounds = { happy = ["sounds/crab/click.ogg"], angry = ["sounds/crab/snap.ogg"], idle = ["sounds/crab/click.ogg"], eat = ["sounds/crab/eat.ogg"], bite = ["sounds/crab/snap.ogg"], sleep = ["sounds/crab/sleep.ogg"], land = ["sounds/crab/land.ogg"] }
-footprint = { sprite = "items/footprints/crab.png", mode = "step", spacing = 12.0 }
+footprint = { sprite = "items/footprints/crab_0.png", variants = ["items/footprints/crab_0.png", "items/footprints/crab_1.png", "items/footprints/crab_2.png", "items/footprints/crab_3.png"], mode = "step", spacing = 12.0, particles = { kind = "sand", colors = ["#e8d29a", "#d4b878", "#f2e2b4"], count = 4 } }
 
 [animal.anims.idle]
 row = 0
@@ -481,6 +487,7 @@ row = 1
 frames = 6
 fps = 8.0
 loop = true
+contact = [2, 5]
 anchors = [
   { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] },
   { head = [16, 14], eyes = [16, 16], neck = [16, 21], body = [16, 23] },
@@ -495,6 +502,7 @@ row = 2
 frames = 6
 fps = 12.0
 loop = true
+contact = [2, 5]
 anchors = [
   { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] },
   { head = [16, 13], eyes = [16, 15], neck = [16, 20], body = [16, 22] },
@@ -636,6 +644,7 @@ row = 14
 frames = 6
 fps = 8.0
 loop = true
+contact = [2, 5]
 anchors = [
   { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] },
   { head = [16, 14], eyes = [16, 16], neck = [16, 21], body = [16, 23] },
@@ -680,7 +689,7 @@ sheet = "animals/claude_sheet.png"
 speed = 0.9
 default_anchors = { head = [16, 10], eyes = [16, 15], neck = [16, 20], body = [16, 24] }
 sounds = { happy = ["sounds/claude/happy.ogg"], angry = ["sounds/claude/angry.ogg"], idle = ["sounds/claude/idle.ogg"], eat = ["sounds/claude/eat.ogg"], bite = ["sounds/claude/bite.ogg"], sleep = ["sounds/claude/sleep.ogg"], land = ["sounds/claude/land.ogg"] }
-footprint = { sprite = "items/footprints/claude.png", mode = "step", spacing = 14.0 }
+footprint = { sprite = "items/footprints/claude_0.png", variants = ["items/footprints/claude_0.png", "items/footprints/claude_1.png", "items/footprints/claude_2.png", "items/footprints/claude_3.png"], mode = "step", spacing = 14.0, particles = { kind = "crumb", colors = ["#c96a4a", "#a3492e", "#e08a66"], count = 3 } }
 
 [animal.anims.idle]
 row = 0
@@ -704,6 +713,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [17, 10], eyes = [23, 15], neck = [26, 20], body = [17, 24] },
   { head = [17, 8], eyes = [23, 13], neck = [26, 19], body = [17, 23] },
@@ -717,6 +727,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [17, 11], eyes = [23, 16], neck = [26, 20], body = [17, 24] },
   { head = [17, 7], eyes = [23, 12], neck = [26, 18], body = [17, 22] },
@@ -860,6 +871,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [17, 10], eyes = [23, 15], neck = [26, 20], body = [17, 24] },
   { head = [17, 8], eyes = [23, 13], neck = [26, 19], body = [17, 23] },
@@ -902,7 +914,7 @@ sheet = "animals/cat_sheet.png"
 speed = 1.1
 default_anchors = { head = [16, 7], eyes = [16, 11], neck = [16, 21], body = [16, 25] }
 sounds = { happy = ["sounds/cat/purr.ogg", "sounds/cat/meow.ogg"], angry = ["sounds/cat/hiss.ogg"], idle = ["sounds/cat/meow.ogg"], eat = ["sounds/cat/eat.ogg"], bite = ["sounds/cat/hiss.ogg"], sleep = ["sounds/cat/purr.ogg"], land = ["sounds/cat/land.ogg"] }
-footprint = { sprite = "items/footprints/cat.png", mode = "step", spacing = 14.0 }
+footprint = { sprite = "items/footprints/cat_0.png", variants = ["items/footprints/cat_0.png", "items/footprints/cat_1.png", "items/footprints/cat_2.png", "items/footprints/cat_3.png"], mode = "step", spacing = 14.0, particles = { kind = "dust", colors = ["#d8cfc4", "#c4b8aa", "#e8e2da"], count = 4 } }
 
 [animal.anims.idle]
 row = 0
@@ -926,6 +938,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [19, 7], eyes = [22, 11], neck = [20, 21], body = [13, 25] },
   { head = [19, 5], eyes = [22, 9], neck = [20, 20], body = [13, 24] },
@@ -939,6 +952,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [20, 8], eyes = [23, 12], neck = [21, 21], body = [14, 25] },
   { head = [20, 4], eyes = [23, 8], neck = [21, 19], body = [14, 23] },
@@ -1082,6 +1096,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [19, 7], eyes = [22, 11], neck = [20, 21], body = [13, 25] },
   { head = [19, 5], eyes = [22, 9], neck = [20, 20], body = [13, 24] },
@@ -1124,7 +1139,7 @@ sheet = "animals/frog_sheet.png"
 speed = 0.8
 default_anchors = { head = [16, 9], eyes = [16, 11], neck = [16, 19], body = [16, 24] }
 sounds = { happy = ["sounds/frog/ribbit.ogg"], angry = ["sounds/frog/croak.ogg"], idle = ["sounds/frog/ribbit.ogg"], eat = ["sounds/frog/eat.ogg"], bite = ["sounds/frog/croak.ogg"], sleep = ["sounds/frog/sleep.ogg"], land = ["sounds/frog/land.ogg"] }
-footprint = { sprite = "items/footprints/frog.png", mode = "step", spacing = 18.0 }
+footprint = { sprite = "items/footprints/frog_0.png", variants = ["items/footprints/frog_0.png", "items/footprints/frog_1.png", "items/footprints/frog_2.png", "items/footprints/frog_3.png"], mode = "step", spacing = 18.0, particles = { kind = "mud", colors = ["#7a6a48", "#94845a", "#5f7a44"], count = 4 } }
 
 [animal.anims.idle]
 row = 0
@@ -1148,6 +1163,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [20, 9], eyes = [21, 11], neck = [24, 19], body = [15, 24] },
   { head = [20, 7], eyes = [21, 9], neck = [24, 17], body = [15, 23] },
@@ -1161,6 +1177,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [20, 10], eyes = [21, 12], neck = [25, 20], body = [16, 24] },
   { head = [20, 6], eyes = [21, 8], neck = [25, 16], body = [16, 22] },
@@ -1304,6 +1321,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [20, 9], eyes = [21, 11], neck = [24, 19], body = [15, 24] },
   { head = [20, 7], eyes = [21, 9], neck = [24, 17], body = [15, 23] },
@@ -1346,7 +1364,7 @@ sheet = "animals/penguin_sheet.png"
 speed = 0.7
 default_anchors = { head = [16, 6], eyes = [16, 11], neck = [16, 19], body = [16, 24] }
 sounds = { happy = ["sounds/penguin/happy.ogg"], angry = ["sounds/penguin/angry.ogg"], idle = ["sounds/penguin/idle.ogg"], eat = ["sounds/penguin/eat.ogg"], bite = ["sounds/penguin/angry.ogg"], sleep = ["sounds/penguin/sleep.ogg"], land = ["sounds/penguin/land.ogg"] }
-footprint = { sprite = "items/footprints/penguin.png", mode = "step", spacing = 12.0 }
+footprint = { sprite = "items/footprints/penguin_0.png", variants = ["items/footprints/penguin_0.png", "items/footprints/penguin_1.png", "items/footprints/penguin_2.png", "items/footprints/penguin_3.png"], mode = "step", spacing = 12.0, particles = { kind = "drop", colors = ["#b8dcf2", "#e6f4fb", "#8ec0de"], count = 4 } }
 
 [animal.anims.idle]
 row = 0
@@ -1370,6 +1388,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [17, 6], eyes = [21, 11], neck = [20, 19], body = [15, 24] },
   { head = [17, 4], eyes = [21, 9], neck = [20, 18], body = [15, 23] },
@@ -1383,6 +1402,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [18, 7], eyes = [22, 12], neck = [21, 19], body = [16, 24] },
   { head = [18, 3], eyes = [22, 8], neck = [21, 17], body = [16, 22] },
@@ -1526,6 +1546,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [17, 6], eyes = [21, 11], neck = [20, 19], body = [15, 24] },
   { head = [17, 4], eyes = [21, 9], neck = [20, 18], body = [15, 23] },
@@ -1568,7 +1589,7 @@ sheet = "animals/slime_sheet.png"
 speed = 0.8
 default_anchors = { head = [16, 12], eyes = [16, 18], neck = [16, 23], body = [16, 26] }
 sounds = { happy = ["sounds/slime/blob.ogg"], angry = ["sounds/slime/angry.ogg"], idle = ["sounds/slime/blob.ogg"], eat = ["sounds/slime/eat.ogg"], bite = ["sounds/slime/angry.ogg"], sleep = ["sounds/slime/sleep.ogg"], land = ["sounds/slime/splat.ogg"] }
-footprint = { sprite = "items/footprints/slime.png", mode = "trail", spacing = 8.0 }
+footprint = { sprite = "items/footprints/slime_0.png", variants = ["items/footprints/slime_0.png", "items/footprints/slime_1.png", "items/footprints/slime_2.png", "items/footprints/slime_3.png"], mode = "trail", spacing = 4.0, particles = { kind = "slime", colors = ["#8566c4", "#a384de", "#c5aaf2"], count = 3 } }
 
 [animal.anims.idle]
 row = 0
@@ -1592,6 +1613,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [18, 12], eyes = [23, 18], neck = [28, 23], body = [17, 26] },
   { head = [18, 10], eyes = [23, 16], neck = [28, 22], body = [17, 25] },
@@ -1605,6 +1627,7 @@ frames = 4
 fps = 12.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [18, 13], eyes = [23, 19], neck = [28, 23], body = [17, 26] },
   { head = [18, 9], eyes = [23, 15], neck = [28, 21], body = [17, 24] },
@@ -1748,6 +1771,7 @@ frames = 4
 fps = 8.0
 loop = true
 view = "side"
+contact = [0, 2]
 anchors = [
   { head = [18, 12], eyes = [23, 18], neck = [28, 23], body = [17, 26] },
   { head = [18, 10], eyes = [23, 16], neck = [28, 22], body = [17, 25] },

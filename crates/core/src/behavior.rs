@@ -82,11 +82,16 @@ impl SoundEvent {
     }
 }
 
+/// Sekunden, in denen schnelle Klicks aufs Tier zusammengezaehlt werden (Provokation/Biss).
+pub const POKE_WINDOW: f32 = 2.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     SetAnim(Anim),
     Sound(SoundEvent),
     Footprint { x: f32, y: f32, facing: i8 },
+    /// Harte Landung (Fall/Wurf) auf einem Boden, Fussspuren an: Staubwolke/Spritzer. `impact` in px/s.
+    Land { x: f32, y: f32, impact: f32 },
     /// Fremdes Fenster verschieben (Owner::Window-ID).
     MoveWindow { window: u64, dx: f32, dy: f32 },
     SetCursor { x: f32, y: f32 },
@@ -188,8 +193,13 @@ pub struct Pet {
     pub speed_mul: f32,
     /// Abstand der Fussspuren in Sprite-Pixeln (AnimalDef::footprint.spacing), Default 10.
     pub foot_spacing: f32,
+    /// Die Plattform legt Abdruecke selbst auf den Kontakt-Frames der Laufanimation
+    /// (`AnimDef::contact`); dann keine Abdruecke nach Strecke.
+    pub foot_contacts: bool,
     timer: f32,
     pokes: f32,
+    /// Restzeit des Klickfensters (schnelle Klicks zaehlen zusammen).
+    poke_window: f32,
     since_prank: f32,
     typing_cd: f32,
     greet_cd: f32,
@@ -208,8 +218,10 @@ impl Pet {
             anim_time: 0.0,
             speed_mul,
             foot_spacing: 10.0,
+            foot_contacts: false,
             timer: 0.0,
             pokes: 0.0,
+            poke_window: 0.0,
             since_prank: 0.0,
             typing_cd: 0.0,
             greet_cd: 0.0,
@@ -255,7 +267,10 @@ impl Pet {
         self.typing_cd -= dt;
         self.greet_cd -= dt;
         self.sound_cd -= dt;
-        self.pokes = (self.pokes - dt * 0.5).max(0.0);
+        self.poke_window -= dt;
+        if self.poke_window <= 0.0 {
+            self.pokes = (self.pokes - dt * 0.5).max(0.0);
+        }
 
         if let Some(ev) = inp.mouse {
             self.on_mouse(ev, inp, cfg, &pp, out);
@@ -317,14 +332,9 @@ impl Pet {
                 }
                 self.set(State::Fall, 0.0);
             }
-            MouseEvent::Click => self.poke(inp, cfg, out),
-            MouseEvent::Stroke if m.pet && self.state != State::Held => {
-                if self.state != State::Petted {
-                    out.push(Action::Stat(StatKind::Petted));
-                    self.sound(SoundEvent::Happy, inp, cfg, out);
-                }
-                self.set(State::Petted, 1.5);
-            }
+            // Einzelner Klick = Streicheln. Erst schnelles Dauerklicken provoziert (poke).
+            MouseEvent::Click => self.click(inp, cfg, out),
+            MouseEvent::Stroke if m.pet && self.state != State::Held => self.pet_me(inp, cfg, out),
             MouseEvent::RightClick { x, y } if m.context_menu => out.push(Action::OpenMenu { x, y }),
             MouseEvent::Feed if m.feed && self.state != State::Held => {
                 self.set(State::Eat, 2.0);
@@ -341,6 +351,43 @@ impl Pet {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn pet_me(&mut self, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
+        if self.state != State::Petted {
+            out.push(Action::Stat(StatKind::Petted));
+            self.sound(SoundEvent::Happy, inp, cfg, out);
+        }
+        self.set(State::Petted, 1.5);
+    }
+
+    /// Klick aufs Tier: zaehlt Klicks in einem Fenster von `POKE_WINDOW` Sekunden. Wenige Klicks =
+    /// Streicheln (falls an), ab 3 schnellen Klicks genervt, ab `bite_after_pokes` beisst es.
+    fn click(&mut self, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
+        if self.state == State::Held {
+            return;
+        }
+        if self.poke_window <= 0.0 {
+            self.pokes = 0.0;
+            self.poke_window = POKE_WINDOW;
+        }
+        self.pokes += 1.0;
+        let n = self.pokes.round() as u32;
+        if cfg.mouse.bite && n >= cfg.mouse.bite_after_pokes {
+            self.pokes = 0.0;
+            self.poke_window = 0.0;
+            self.set(State::Bite, 1.0);
+            out.push(Action::Stat(StatKind::Bitten));
+            self.sound_cd = 0.0;
+            self.sound(SoundEvent::Bite, inp, cfg, out);
+        } else if n >= 3 {
+            self.set(State::Annoyed, 0.8);
+            self.sound(SoundEvent::Angry, inp, cfg, out);
+        } else if cfg.mouse.pet {
+            self.pet_me(inp, cfg, out);
+        } else if self.state == State::Sleep {
+            self.set(State::Idle, 1.0);
         }
     }
 
@@ -601,6 +648,9 @@ impl Pet {
                 if v > 300.0 * cfg.scale {
                     self.sound_cd = 0.0;
                     self.sound(SoundEvent::Land, inp, cfg, out);
+                    if cfg.chaos.footprints && !inp.focus {
+                        out.push(Action::Land { x: self.body.x, y: self.body.y, impact: v });
+                    }
                 }
                 self.set(State::Idle, rng.range_f32(0.5, 1.5));
             }
@@ -673,8 +723,14 @@ impl Pet {
         }
     }
 
+    /// Darf das Tier gerade Abdruecke/Partikel hinterlassen (Schalter an, kein Fokus, laeuft am Boden)?
+    /// Die Plattform fragt das fuer Kontakt-Frames ab.
+    pub fn prints_allowed(&self, cfg: &Config, focus: bool) -> bool {
+        cfg.chaos.footprints && !focus && self.body.on_ground() && self.state != State::Held && self.body.vx != 0.0
+    }
+
     fn footprints(&mut self, dx: f32, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
-        if !cfg.chaos.footprints || inp.focus || !self.body.on_ground() || dx == 0.0 {
+        if self.foot_contacts || !cfg.chaos.footprints || inp.focus || !self.body.on_ground() || dx == 0.0 {
             return;
         }
         self.foot_acc += dx.abs();
@@ -867,8 +923,23 @@ mod tests {
     }
 
     #[test]
-    fn bites_after_pokes() {
+    fn click_pets_slow_clicks_never_bite() {
         let mut s = Sim::new(Config::default(), 8);
+        s.run(2.0, false);
+        s.frame(0.0, false, Some(MouseEvent::Click), false, &[]);
+        assert_eq!(s.pet.state, State::Petted);
+        assert!(s.has(|a| *a == Action::Stat(StatKind::Petted)));
+        // langsames Streicheln (alle 1,2 s) fuehrt nie zum Biss
+        for _ in 0..12 {
+            s.run(1.2, false);
+            s.frame(0.0, false, Some(MouseEvent::Click), false, &[]);
+            assert!(!matches!(s.pet.state, State::Bite | State::Annoyed), "{:?}", s.pet.state);
+        }
+        assert!(!s.visited(|st| *st == State::Bite));
+    }
+
+    #[test]
+    fn bites_after_pokes() {        let mut s = Sim::new(Config::default(), 8);
         s.run(2.0, false);
         for _ in 0..5 {
             s.frame(0.0, false, Some(MouseEvent::Click), false, &[]);
@@ -978,7 +1049,7 @@ mod tests {
         s.run(300.0, true);
         assert!(!s.has(|a| matches!(
             a,
-            Action::SpawnMeme { .. } | Action::SpawnNote { .. } | Action::SetCursor { .. } | Action::MoveWindow { .. } | Action::Footprint { .. } | Action::Sound(_)
+            Action::SpawnMeme { .. } | Action::SpawnNote { .. } | Action::SetCursor { .. } | Action::MoveWindow { .. } | Action::Footprint { .. } | Action::Land { .. } | Action::Sound(_)
         )));
     }
 

@@ -87,14 +87,6 @@ impl Layered {
         self.show(true);
     }
 
-    /// Nur Deckkraft aendern (Inhalt bleibt).
-    pub fn set_alpha(&self, alpha: u8) {
-        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: alpha, AlphaFormat: AC_SRC_ALPHA as u8 };
-        unsafe {
-            UpdateLayeredWindow(self.hwnd, null_mut(), null(), null(), null_mut(), null(), 0, &blend, ULW_ALPHA);
-        }
-    }
-
     /// Nur verschieben (ohne Neuzeichnen).
     pub fn move_to(&mut self, x: i32, y: i32) {
         if self.pos != (x, y) {

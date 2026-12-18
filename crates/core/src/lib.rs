@@ -20,7 +20,7 @@ pub use behavior::{Action, Anim, Input, MouseEvent, Nearby, Pet, SoundEvent, Sta
 pub use collect::{BuyError, GiftResult, SaveState, StatKind};
 pub use config::Config;
 pub use i18n::{I18n, Lang};
-pub use mods::{AnimDef, AnimalDef, Catalog, FootMode, FootprintDef, ItemDef, ItemKind, Rarity, Slot, View, ViewSprite};
+pub use mods::{AnimDef, AnimalDef, Catalog, FootMode, FootprintDef, ItemDef, ItemKind, ParticleDef, ParticleKind, Rarity, Slot, View, ViewSprite, parse_color};
 pub use physics::{Body, Contact, Owner, SegKind, Segment};
 pub use rng::Rng;
 pub use timers::{Alarm, EscHold, FocusTimer, Reminder};

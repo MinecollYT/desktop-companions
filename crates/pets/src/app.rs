@@ -3,7 +3,8 @@
 //! Zeitplanung (alles Timer am unsichtbaren Hauptfenster):
 //! - T_TICK: 33 ms, solange sich etwas bewegt; sonst seltener (naechster Animationsframe,
 //!   hoechstens alle 500 ms fuer Eingabe-/Esc-Erkennung).
-//! - T_POP: Fussspuren-Fade (2 Hz, nur solange welche da sind) und Sprechblasen-Ende.
+//! - T_POP: Sprechblasen-Ende.
+//! - T_FX: Fussspuren/Partikel (`fx`): 30 fps solange Partikel fliegen, sonst 5 Hz, ohne Effekte aus.
 //! - T_SCHED: One-Shot bis zum naechsten Wecker/Erinnerung/Geschenk/Fokus-Ende.
 //! - T_SAVE: Spielstand verzoegert speichern. T_RELOAD: Config nach Datei-Event neu laden.
 
@@ -16,7 +17,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use companion_core::behavior::State;
 use companion_core::mods::{AnimDef, Slot, View};
 use companion_core::{
-    Action, AnimalDef, Catalog, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
+    Action, Anim, AnimalDef, Catalog, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
     Segment, SoundEvent, StatKind, paths, timers,
 };
 use desktop::{EscHold, Fullscreen, InputWatcher, Monitor, SurfaceWatcher, WindowId};
@@ -24,6 +25,7 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+use crate::fx::{self, Fx, FootFx, PartSpec, StepArgs};
 use crate::gfx::{self, Image, Layer, Sheet};
 use crate::layered::{Layered, TextBox, wide};
 use crate::sound::Player;
@@ -35,6 +37,7 @@ pub const T_POP: usize = 2;
 pub const T_SCHED: usize = 3;
 pub const T_SAVE: usize = 4;
 pub const T_RELOAD: usize = 5;
+pub const T_FX: usize = 6;
 pub const WM_TRAY: u32 = WM_APP + 1;
 
 const ACTIVE_MS: u32 = 33;
@@ -50,13 +53,6 @@ struct Drag {
     off: (i32, i32),
     start: (i32, i32),
     moved: bool,
-}
-
-#[derive(Default)]
-struct Stroke {
-    last: Option<(i32, i32)>,
-    acc: f32,
-    since: Option<Instant>,
 }
 
 /// Accessoire mit Bild je Ansicht (Front, Seite, Ruecken). `None` = in der Ansicht unsichtbar.
@@ -90,10 +86,17 @@ pub struct PetRt {
     scale: u32,
     mouse: VecDeque<MouseEvent>,
     drag: Option<Drag>,
-    stroke: Stroke,
     hidden: bool,
     move_acc: f32,
     last_tile: Option<(i32, i32)>,
+    /// Abdruck-Satz der Tierart.
+    foot: Rc<FootFx>,
+    /// 0 = linker, 1 = rechter Fuss als naechstes.
+    foot_side: u8,
+    foot_var: usize,
+    trail_var: usize,
+    /// Zuletzt gesehener Animationsframe (Kontakt-Frames erkennen).
+    last_frame: Option<(Anim, u32)>,
     /// Eigener Zufall pro Tier (Entscheidungen nicht im Gleichtakt).
     rng: Rng,
     /// Eigene Geschwindigkeits-Abweichung (+-8 %).
@@ -129,7 +132,6 @@ struct Deco {
 }
 
 enum PopKind {
-    Footprint { born: f64, fade: f64 },
     Bubble { until: f64 },
     Note,
     Meme,
@@ -193,6 +195,9 @@ pub struct App {
     paused: bool,
     focus: FocusTimer,
     popups: Vec<Popup>,
+    fx: Fx,
+    fx_ms: u32,
+    foots: HashMap<String, Rc<FootFx>>,
     decos: Vec<Deco>,
     sound: Player,
     actions: Vec<Action>,
@@ -288,6 +293,9 @@ impl App {
             paused: false,
             focus: FocusTimer::default(),
             popups: Vec::new(),
+            fx: Fx::new(seed ^ 0xF00D),
+            fx_ms: 0,
+            foots: HashMap::new(),
             decos: Vec::new(),
             sound: Player::default(),
             actions: Vec::with_capacity(16),
@@ -339,12 +347,17 @@ impl App {
             }
             self.sheets.clear();
             self.items.clear();
+            self.foots.clear();
         }
         self.lang = lang;
         let mm_changed = cfg.multi_monitor != self.cfg.multi_monitor;
         self.cfg = cfg;
         self.cfg_text = text;
         self.cfgs.clear();
+        self.fx.fade_secs = self.cfg.chaos.footprint_fade_secs;
+        if !self.cfg.chaos.footprints {
+            self.fx.clear();
+        }
         if mm_changed && !first {
             let c = self.cfg.clone();
             self.refresh_monitors_raw(&c);
@@ -497,6 +510,29 @@ impl App {
         (x as f32, (w.top + w.height() / 3) as f32)
     }
 
+    /// Abdruck-Satz einer Tierart (Bilder, Partikel), einmal pro Art aufgeloest.
+    fn foot_for(&mut self, id: &str) -> Rc<FootFx> {
+        if let Some(f) = self.foots.get(id) {
+            return f.clone();
+        }
+        let def = self.catalog.animal(id).map(|a| (a.footprint.clone(), a.base_dir.clone()));
+        let (fp, base) = def.unwrap_or_default();
+        let mut sprites: Vec<Rc<Image>> = fp.sprites().iter().filter_map(|s| self.image(base.as_deref(), s)).collect();
+        if sprites.is_empty()
+            && let Some(img) = self.image(None, "items/footprint.png")
+        {
+            sprites.push(img);
+        }
+        let trail = fp.mode == FootMode::Trail;
+        let drip = (trail && !fp.variants.is_empty())
+            .then(|| sprites.iter().max_by_key(|i| i.h).map(|i| Rc::new(fx::drip_from(i))))
+            .flatten();
+        let parts = fp.particles.as_ref().map(|p| PartSpec { kind: p.kind, colors: fx::colors(&p.colors), count: p.count });
+        let f = Rc::new(FootFx { sprites, single: !fp.variants.is_empty(), trail, spacing: fp.spacing, parts, drip });
+        self.foots.insert(id.to_string(), f.clone());
+        f
+    }
+
     /// Laufende Tiere an `cfg.pets` angleichen (Position bleibt, wenn das Tier gleich bleibt).
     fn reconcile_pets(&mut self) {
         let want: Vec<_> = self.cfg.pets.clone();
@@ -506,10 +542,14 @@ impl App {
             let layers = self.layers_for(&pc.accessories);
             let speed = self.catalog.animal(&id).map_or(1.0, |a| a.speed);
             let spacing = self.catalog.animal(&id).map_or(10.0, |a| a.footprint.spacing);
+            let foot = self.foot_for(&id);
+            let contacts = !foot.trail && self.catalog.animal(&id).is_some_and(|a| a.anims.get("walk").is_some_and(|w| !w.contact.is_empty()));
             if let Some(p) = self.pets.get_mut(i)
                 && p.animal == id
             {
                 p.pet.foot_spacing = spacing;
+                p.pet.foot_contacts = contacts;
+                p.foot = foot;
                 p.sheet = sheet;
                 p.layers = layers;
                 p.layers_ver += 1;
@@ -525,6 +565,7 @@ impl App {
             let y = y - prng.range_f32(0.0, 450.0);
             let mut pet = Pet::new(self.next_id, x, y, speed * speed_jit);
             pet.foot_spacing = spacing;
+            pet.foot_contacts = contacts;
             pet.facing = if prng.chance(0.5) { 1 } else { -1 };
             let phase = prng.range_f32(0.0, 2.0);
             self.next_id += 1;
@@ -541,10 +582,14 @@ impl App {
                 scale: 1,
                 mouse: VecDeque::new(),
                 drag: None,
-                stroke: Stroke::default(),
                 hidden: false,
                 move_acc: 0.0,
                 last_tile: None,
+                foot,
+                foot_side: 0,
+                foot_var: 0,
+                trail_var: 1,
+                last_frame: None,
                 rng: prng,
                 speed_jit,
                 phase,
@@ -899,6 +944,7 @@ impl App {
             let id = p.pet.id;
             self.pending.extend(self.actions.iter().map(|a| (id, *a)));
             self.render(i);
+            self.check_contact(i, focus);
         }
         let pending = std::mem::take(&mut self.pending);
         for &(id, a) in &pending {
@@ -910,6 +956,58 @@ impl App {
         let next = self.next_interval();
         self.set_tick(next);
         true
+    }
+
+    /// Fuss setzt auf (Kontakt-Frame der Laufanimation erreicht): Abdruck und Partikel.
+    fn check_contact(&mut self, i: usize, focus: bool) {
+        let p = &mut self.pets[i];
+        let Some(def) = self.catalog.animal(&p.animal) else { return };
+        let Some(ad) = def.anims.get(p.pet.anim.as_str()) else { return };
+        if ad.contact.is_empty() {
+            p.last_frame = None;
+            return;
+        }
+        let (_, frames) = p.sheet.frames_in(ad.row, ad.frames);
+        let n = frames.max(1);
+        let f = (p.anim_t(ad.looped).max(0.0) * ad.fps.max(0.0)) as u32;
+        let col = if ad.looped { f % n } else { f.min(n - 1) };
+        let key = (p.pet.anim, col);
+        if p.last_frame == Some(key) {
+            return;
+        }
+        p.last_frame = Some(key);
+        if p.hidden || !ad.contact.contains(&col) || !p.pet.prints_allowed(&self.cfg, focus) {
+            return;
+        }
+        let side = p.foot_side;
+        p.foot_side ^= 1;
+        let run = p.pet.anim == Anim::Run;
+        let foot = p.foot.clone();
+        let (x, edge, facing, s) = (p.pet.body.x, p.pet.body.y.round() as i32, p.pet.facing, p.scale.max(1) as i32);
+        self.fx.step(StepArgs { foot: &foot, x, edge, facing, s, side, last_var: &mut p.foot_var, run });
+        self.fx_tick();
+    }
+
+    /// Effekte jetzt zeichnen und den Effekt-Timer setzen (aus, wenn nichts mehr lebt).
+    pub fn fx_tick(&mut self) {
+        let next = self.fx.update(&self.class);
+        if std::mem::take(&mut self.fx.raised) {
+            // Effekt-Fenster unter die Tiere legen (Partikel fliegen hinter dem Tier)
+            for p in &self.pets {
+                unsafe { SetWindowPos(p.win.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+            }
+        }
+        let ms = next.unwrap_or(0);
+        if ms != self.fx_ms {
+            unsafe {
+                if ms == 0 {
+                    KillTimer(self.main, T_FX);
+                } else {
+                    SetTimer(self.main, T_FX, ms, None);
+                }
+            }
+            self.fx_ms = ms;
+        }
     }
 
     fn next_interval(&self) -> u32 {
@@ -958,6 +1056,15 @@ impl App {
             Action::SetAnim(_) => {}
             Action::Sound(ev) => self.play_sound(i, ev),
             Action::Footprint { x, y, facing } => self.spawn_footprint(i, x, y, facing),
+            Action::Land { x, y, .. } => {
+                let p = &self.pets[i];
+                if !p.hidden {
+                    let foot = p.foot.clone();
+                    let s = p.scale.max(1) as i32;
+                    self.fx.land(&foot, x, y.round() as i32, s);
+                    self.fx_tick();
+                }
+            }
             Action::MoveWindow { window, dx, .. } => {
                 if self.cfg.chaos.drag_windows {
                     let p = &mut self.pets[i];
@@ -1029,42 +1136,23 @@ impl App {
         (x.clamp(wa.left, (wa.right - w).max(wa.left)), y.clamp(wa.top, (wa.bottom - h).max(wa.top)))
     }
 
+    /// Abdruck nach Strecke (Schleimspur oder Tiere ohne Kontakt-Frames).
     fn spawn_footprint(&mut self, i: usize, x: f32, y: f32, facing: i8) {
-        let s = self.pets[i].scale.max(1) as i32;
-        let Some(def) = self.catalog.animal(&self.pets[i].animal) else { return };
-        let fp = def.footprint.clone();
-        let base = def.base_dir.clone();
-        let img = self.image(base.as_deref(), &fp.sprite).or_else(|| self.image(None, "items/footprint.png"));
-        let Some(img) = img else { return };
-        let (iw, ih) = (img.w as i32, img.h as i32);
-        let empty = img.empty_rows_bottom(0, 0, img.w, img.h) as i32;
-        let (w, h) = (iw * s, ih * s);
-        // Unterkante auf dem Boden, x-Mitte auf der Tierposition. Spur (Schleim): Kacheln auf
-        // ein Raster im Abstand `spacing` legen, damit sie lueckenlos aneinanderstossen.
-        let mut left = x.round() as i32 - w / 2;
-        if fp.mode == FootMode::Trail {
-            let step = ((fp.spacing * s as f32).round() as i32).max(1);
-            left = (x.round() as i32).div_euclid(step) * step - w / 2;
-            let tile = (left, y.round() as i32);
-            if self.pets[i].last_tile == Some(tile) {
-                return;
-            }
-            self.pets[i].last_tile = Some(tile);
+        let p = &mut self.pets[i];
+        if p.hidden {
+            return;
         }
-        let mut win = Layered::new(&self.class, w, h, true);
-        if facing < 0 {
-            let mut src = (*img).clone();
-            for row in src.px.chunks_exact_mut(iw as usize) {
-                row.reverse();
-            }
-            gfx::scale_into(&src, s as u32, win.buf());
+        let s = p.scale.max(1) as i32;
+        let foot = p.foot.clone();
+        let edge = y.round() as i32;
+        if foot.trail {
+            self.fx.trail(&foot, x, edge, s, &mut p.trail_var, &mut p.last_tile);
         } else {
-            gfx::scale_into(&img, s as u32, win.buf());
+            let side = p.foot_side;
+            p.foot_side ^= 1;
+            self.fx.step(StepArgs { foot: &foot, x, edge, facing, s, side, last_var: &mut p.foot_var, run: false });
         }
-        win.present(left, y.round() as i32 - h + empty * s, 255);
-        let fade = self.cfg.chaos.footprint_fade_secs as f64;
-        self.popups.push(Popup { win, kind: PopKind::Footprint { born: unix_now(), fade } });
-        self.schedule_popups();
+        self.fx_tick();
     }
 
     fn text_box<'a>(&self, text: &'a str, note: bool, s: u32) -> TextBox<'a> {
@@ -1207,7 +1295,6 @@ impl App {
     pub fn popup_click(&mut self, idx: usize) {
         match self.popups[idx].kind {
             PopKind::Gift => self.open_gift(),
-            PopKind::Footprint { .. } => {}
             _ => {
                 self.popups.remove(idx);
             }
@@ -1228,14 +1315,6 @@ impl App {
     pub fn on_popup_timer(&mut self) {
         let now = unix_now();
         self.popups.retain(|p| match p.kind {
-            PopKind::Footprint { born, fade } => {
-                let k = 1.0 - (now - born) / fade;
-                if k <= 0.0 {
-                    return false;
-                }
-                p.win.set_alpha((255.0 * k) as u8);
-                true
-            }
             PopKind::Bubble { until } => now < until,
             _ => true,
         });
@@ -1247,7 +1326,6 @@ impl App {
         let mut ms: Option<u32> = None;
         for p in &self.popups {
             let m = match p.kind {
-                PopKind::Footprint { .. } => 500,
                 PopKind::Bubble { until } => (((until - now) * 1000.0).max(10.0)) as u32,
                 _ => continue,
             };
@@ -1354,25 +1432,8 @@ impl App {
                         p.mouse.push_back(MouseEvent::GrabStart);
                         self.wake();
                     }
-                    return;
                 }
-                // Streicheln: Hin- und Herbewegen ueber der Figur
-                let now = Instant::now();
-                let st = &mut p.stroke;
-                if st.since.is_none_or(|t| now.duration_since(t).as_secs_f32() > 1.5) {
-                    st.since = Some(now);
-                    st.acc = 0.0;
-                }
-                if let Some((lx, ly)) = st.last {
-                    st.acc += ((cx - lx).abs() + (cy - ly).abs()) as f32;
-                }
-                st.last = Some((cx, cy));
-                if st.acc > 60.0 * p.scale as f32 {
-                    st.acc = 0.0;
-                    st.since = None;
-                    p.mouse.push_back(MouseEvent::Stroke);
-                    self.wake();
-                }
+                // Blosses Drueberfahren tut nichts: gestreichelt wird per Klick (MouseEvent::Click).
             }
             WM_LBUTTONUP => {
                 unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture() };
@@ -1655,6 +1716,7 @@ impl App {
             Shell_NotifyIconW(NIM_DELETE, &self.tray);
         }
         self.popups.clear();
+        self.fx.clear();
         self.pets.clear();
     }
 }

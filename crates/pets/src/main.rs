@@ -8,6 +8,7 @@
 
 mod app;
 mod assets;
+mod fx;
 mod gfx;
 mod icon;
 mod layered;
@@ -141,6 +142,10 @@ fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
                 }
                 app::T_SCHED => {
                     a.on_sched();
+                    true
+                }
+                app::T_FX => {
+                    a.fx_tick();
                     true
                 }
                 app::T_SAVE => {
