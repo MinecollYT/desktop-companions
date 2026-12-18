@@ -1,4 +1,5 @@
-target/
+/target
+*.exe
 **/*.rs.bk
 *.pdb
 *.log
@@ -7,7 +8,6 @@ target/
 .idea/
 *.tmp
 Thumbs.db
-tools/__pycache__/
 
 # Release output and signing keys (never commit a private key)
 /dist/
@@ -19,3 +19,12 @@ tools/__pycache__/
 *-sign
 id_ed25519
 id_rsa
+
+# Internal files, kept local only
+CLAUDE.md
+SPEC.md
+/prototypes/
+/assets/mockups/
+/assets/icon_proposals/
+/assets/sounds_preview/
+/tools/
