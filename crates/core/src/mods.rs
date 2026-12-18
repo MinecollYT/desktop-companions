@@ -75,6 +75,17 @@ impl Anchors {
     }
 }
 
+/// Ansicht einer Animation. Seitenansicht ist nach rechts gezeichnet (links spiegelt die App),
+/// Rueckansicht zeigt das Tier von hinten (schaut auf den Bildschirm).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum View {
+    #[default]
+    Front,
+    Side,
+    Back,
+}
+
 /// Eine Animation = eine Zeile im Sprite-Sheet.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -84,6 +95,8 @@ pub struct AnimDef {
     pub fps: f32,
     #[serde(rename = "loop")]
     pub looped: bool,
+    /// Ansicht (front, side, back). Bestimmt, welche Accessoire-Variante gezeichnet wird.
+    pub view: View,
     /// Pro Frame. Kuerzer als `frames` = letzter Eintrag gilt weiter,
     /// leer = `default_anchors` des Tiers.
     pub anchors: Vec<Anchors>,
@@ -91,7 +104,7 @@ pub struct AnimDef {
 
 impl Default for AnimDef {
     fn default() -> Self {
-        AnimDef { row: 0, frames: 1, fps: 6.0, looped: true, anchors: Vec::new() }
+        AnimDef { row: 0, frames: 1, fps: 6.0, looped: true, view: View::Front, anchors: Vec::new() }
     }
 }
 
@@ -105,7 +118,8 @@ impl AnimDef {
 }
 
 /// Standard-Layout der Sprite-Sheets: (Name, Zeile, Frames, fps, loop).
-/// Fehlt eine Animation in einer Tier-Definition, wird sie hiermit ergaenzt.
+/// Fehlt eine Animation in einer Tier-Definition, wird sie hiermit ergaenzt (Ansicht dann front).
+/// Neue Animationen nur anhaengen, damit bestehende Zeilen gueltig bleiben.
 pub const STANDARD_ANIMS: &[(&str, u32, u32, f32, bool)] = &[
     ("idle", 0, 4, 4.0, true),
     ("walk", 1, 4, 8.0, true),
@@ -123,7 +137,40 @@ pub const STANDARD_ANIMS: &[(&str, u32, u32, f32, bool)] = &[
     ("play", 13, 4, 8.0, true),
     ("carry", 14, 4, 8.0, true),
     ("look", 15, 2, 3.0, true),
+    ("watch", 16, 8, 2.0, true),
 ];
+
+/// Wie die Fussspur gelegt wird.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum FootMode {
+    /// Einzelne Abdruecke im Abstand `spacing`.
+    #[default]
+    Step,
+    /// Durchgehende Spur: Kachel alle `spacing` px aneinandergereiht (spacing = Kachelbreite).
+    Trail,
+}
+
+/// Fussspur eines Tiers. Sprite nach rechts gezeichnet (links spiegelt die App),
+/// Unterkante liegt auf dem Boden, x-Mitte auf der Tierposition.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct FootprintDef {
+    pub sprite: String,
+    pub mode: FootMode,
+    /// Abstand in Sprite-Pixeln (wird mit der Groesse skaliert).
+    pub spacing: f32,
+}
+
+impl Default for FootprintDef {
+    fn default() -> Self {
+        FootprintDef { sprite: "items/footprint.png".into(), mode: FootMode::Step, spacing: 10.0 }
+    }
+}
+
+/// Nach dem urspruenglichen Layout angehaengte Animationen und ihr Ersatz, falls eine
+/// Tier-Definition sie nicht nennt (alte Mods haben die Zeile nicht im Sheet).
+pub const LATE_ANIMS: &[(&str, &str)] = &[("watch", "sit")];
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -139,6 +186,8 @@ pub struct AnimalDef {
     pub anims: BTreeMap<String, AnimDef>,
     /// Ereignis ("happy", "angry", ...) -> Sounddateien (eine wird zufaellig gewaehlt).
     pub sounds: BTreeMap<String, Vec<String>>,
+    /// Fussspur. Fehlt = generische `items/footprint.png`.
+    pub footprint: FootprintDef,
     #[serde(skip)]
     pub base_dir: Option<PathBuf>,
 }
@@ -154,6 +203,7 @@ impl Default for AnimalDef {
             default_anchors: Anchors::default(),
             anims: BTreeMap::new(),
             sounds: BTreeMap::new(),
+            footprint: FootprintDef::default(),
             base_dir: None,
         }
     }
@@ -174,14 +224,33 @@ impl AnimalDef {
             .or_else(|| self.default_anchors.get(slot))
     }
 
+    /// Ansicht einer Animation (Fallback wie `anim`).
+    pub fn view(&self, anim: &str) -> View {
+        self.anim(anim).map(|a| a.view).unwrap_or_default()
+    }
+
     fn fill_standard(&mut self) {
         if self.name_key.is_empty() {
             self.name_key = format!("animal.{}", self.id);
         }
+        // Spaeter angehaengte Animationen: fehlen sie, nimmt ein altes Sheet (ohne diese Zeile)
+        // die Ersatz-Animation statt einer leeren Zeile.
+        for &(name, substitute) in LATE_ANIMS {
+            if !self.anims.contains_key(name)
+                && let Some(a) = self.anims.get(substitute).cloned()
+            {
+                self.anims.insert(name.to_string(), a);
+            }
+        }
         for &(name, row, frames, fps, looped) in STANDARD_ANIMS {
-            self.anims
-                .entry(name.to_string())
-                .or_insert(AnimDef { row, frames, fps, looped, anchors: Vec::new() });
+            self.anims.entry(name.to_string()).or_insert(AnimDef {
+                row,
+                frames,
+                fps,
+                looped,
+                view: View::Front,
+                anchors: Vec::new(),
+            });
         }
     }
 }
@@ -197,6 +266,17 @@ pub enum ItemKind {
     Decor,
 }
 
+/// Accessoire-Variante fuer eine Ansicht. `sprite` leer = in dieser Ansicht unsichtbar
+/// (z. B. Brille von hinten).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct ViewSprite {
+    pub sprite: String,
+    pub pivot: [i8; 2],
+    /// Hinter das Tier zeichnen (z. B. Umhang von der Seite).
+    pub behind: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct ItemDef {
@@ -208,6 +288,12 @@ pub struct ItemDef {
     pub sprite: String,
     /// Punkt im Item-Sprite, der auf den Anker des Tiers gelegt wird.
     pub pivot: [i8; 2],
+    /// Frontal hinter das Tier zeichnen (z. B. Aura).
+    pub behind: bool,
+    /// Seitenansicht (nach rechts). Fehlt = frontales Sprite.
+    pub side: Option<ViewSprite>,
+    /// Rueckansicht. Fehlt = frontales Sprite.
+    pub back: Option<ViewSprite>,
     /// Shop-Preis. Accessoires haben nie einen Preis.
     pub price: Option<u32>,
     /// In Geschenken ziehbar. Default: nur Accessoires.
@@ -225,6 +311,21 @@ impl ItemDef {
 
     pub fn buyable(&self) -> bool {
         self.kind != ItemKind::Accessory && self.price.is_some()
+    }
+
+    /// Sprite fuer eine Ansicht: (Pfad, Pivot, hinter dem Tier). `None` = in dieser Ansicht
+    /// unsichtbar. Fehlt die Variante, gilt das frontale Sprite.
+    pub fn view_sprite(&self, view: View) -> Option<(&str, [i8; 2], bool)> {
+        let v = match view {
+            View::Front => None,
+            View::Side => self.side.as_ref(),
+            View::Back => self.back.as_ref(),
+        };
+        let (s, p, b) = match v {
+            Some(v) => (v.sprite.as_str(), v.pivot, v.behind),
+            None => (self.sprite.as_str(), self.pivot, self.behind),
+        };
+        (!s.is_empty()).then_some((s, p, b))
     }
 }
 
@@ -425,6 +526,71 @@ id = "noslot"
         assert_eq!(c.animal("dragon").unwrap().anchor("unknown_anim", 0, Slot::Head), Some([16, 2]));
         assert_eq!(c.item("cheat_hat").unwrap().price, None);
         assert!(c.item("noslot").is_none());
+    }
+
+    #[test]
+    fn builtin_views_and_watch() {
+        let c = Catalog::builtin();
+        for a in &c.animals {
+            assert_eq!(a.view("idle"), View::Front, "{}", a.id);
+            for side in ["walk", "run", "fall", "climb", "ceiling", "carry"] {
+                assert_eq!(a.view(side), View::Side, "{} {side}", a.id);
+            }
+            let w = &a.anims["watch"];
+            assert_eq!(w.view, View::Back);
+            assert_eq!(w.row, 16);
+            assert_eq!(w.anchors.len() as u32, w.frames);
+            assert!(!a.footprint.sprite.is_empty());
+        }
+        assert_eq!(c.animal("slime").unwrap().footprint.mode, FootMode::Trail);
+        assert_eq!(c.animal("cat").unwrap().footprint.mode, FootMode::Step);
+    }
+
+    #[test]
+    fn accessory_views() {
+        let c = Catalog::builtin();
+        for it in c.items.iter().filter(|i| i.kind == ItemKind::Accessory) {
+            assert!(it.side.is_some() && it.back.is_some(), "{} ohne side/back", it.id);
+            assert!(it.view_sprite(View::Front).is_some());
+        }
+        let g = c.item("nerd_glasses").unwrap();
+        assert!(g.view_sprite(View::Back).is_none());
+        assert_eq!(g.view_sprite(View::Side).unwrap().0, "accessories/nerd_glasses_side.png");
+        assert!(c.item("rainbow_aura").unwrap().view_sprite(View::Front).unwrap().2);
+        assert!(c.item("cape").unwrap().view_sprite(View::Side).unwrap().2);
+    }
+
+    #[test]
+    fn old_mods_stay_valid() {
+        let mut c = Catalog::builtin();
+        c.merge_str(
+            r#"
+[[animal]]
+id = "old"
+sheet = "old.png"
+[animal.anims.sit]
+row = 3
+frames = 2
+fps = 2.0
+
+[[item]]
+id = "plain_hat"
+slot = "head"
+sprite = "hat.png"
+pivot = [4, 7]
+"#,
+            None,
+        )
+        .unwrap();
+        let a = c.animal("old").unwrap();
+        // alte Sheets haben keine watch-Zeile: Ersatz = sit
+        assert_eq!(a.anims["watch"], a.anims["sit"]);
+        assert_eq!(a.view("walk"), View::Front);
+        assert_eq!(a.footprint, FootprintDef::default());
+        let h = c.item("plain_hat").unwrap();
+        for v in [View::Front, View::Side, View::Back] {
+            assert_eq!(h.view_sprite(v), Some(("hat.png", [4, 7], false)));
+        }
     }
 
     #[test]

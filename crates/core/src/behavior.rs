@@ -27,6 +27,8 @@ pub enum Anim {
     Play,
     Carry,
     Look,
+    /// Von hinten: sitzt auf Fensterkante/Taskleiste und schaut auf den Bildschirm.
+    Watch,
 }
 
 impl Anim {
@@ -49,6 +51,7 @@ impl Anim {
             Anim::Play => "play",
             Anim::Carry => "carry",
             Anim::Look => "look",
+            Anim::Watch => "watch",
         }
     }
 }
@@ -140,6 +143,8 @@ pub enum State {
     Idle,
     Walk,
     Sit,
+    /// Sitzt mit dem Ruecken zum User auf Fensterkante/Taskleiste und schaut auf den Bildschirm.
+    Watch,
     Sleep,
     Climb { up: bool },
     CeilingWalk,
@@ -181,6 +186,8 @@ pub struct Pet {
     pub anim_time: f32,
     /// Faktor aus AnimalDef::speed.
     pub speed_mul: f32,
+    /// Abstand der Fussspuren in Sprite-Pixeln (AnimalDef::footprint.spacing), Default 10.
+    pub foot_spacing: f32,
     timer: f32,
     pokes: f32,
     since_prank: f32,
@@ -200,6 +207,7 @@ impl Pet {
             anim: Anim::Idle,
             anim_time: 0.0,
             speed_mul,
+            foot_spacing: 10.0,
             timer: 0.0,
             pokes: 0.0,
             since_prank: 0.0,
@@ -289,6 +297,10 @@ impl Pet {
                 if self.body.throw_speed() > 200.0 * cfg.scale {
                     out.push(Action::Stat(StatKind::Thrown));
                 }
+                // Fall-Animation ist eine Seitenansicht: in Flugrichtung schauen.
+                if self.body.vx.abs() > 50.0 * cfg.scale {
+                    self.facing = if self.body.vx > 0.0 { 1 } else { -1 };
+                }
                 self.set(State::Fall, 0.0);
             }
             MouseEvent::Click => self.poke(inp, cfg, out),
@@ -340,7 +352,8 @@ impl Pet {
     /// Automatische Uebergaenge: Schlafen, Tippen, andere Tiere, Focus.
     fn triggers(&mut self, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
         let b = &cfg.behavior;
-        let calm = matches!(self.state, State::Idle | State::Walk | State::Sit | State::Play) && self.body.on_ground();
+        let calm = matches!(self.state, State::Idle | State::Walk | State::Sit | State::Watch | State::Play)
+            && self.body.on_ground();
 
         if inp.focus && (self.state.is_prank() || self.state == State::Chase) {
             self.set(State::Idle, 2.0);
@@ -481,6 +494,7 @@ impl Pet {
             if b.self_play { w.play } else { 0 },
             if b.chase_cursor && !inp.focus && cfg.movement.walk { w.chase } else { 0 },
             if prank_ok { w.prank } else { 0 },
+            if b.self_play && self.on_window_or_taskbar(inp) { w.watch } else { 0 },
         ];
         match rng.weighted(&weights) {
             Some(1) => {
@@ -492,6 +506,7 @@ impl Pet {
             Some(2) => self.set(State::Sit, rng.range_f32(4.0, 10.0)),
             Some(3) => self.set(State::Play, rng.range_f32(4.0, 8.0)),
             Some(4) => self.set(State::Chase, rng.range_f32(4.0, 7.0)),
+            Some(6) => self.set(State::Watch, rng.range_f32(6.0, 15.0)),
             Some(5) => {
                 self.since_prank = 0.0;
                 let p = pranks[rng.below(pranks.len())];
@@ -519,6 +534,15 @@ impl Pet {
                 }
             }
         }
+    }
+
+    /// Steht auf einer Fensterkante oder der Taskleiste (nicht auf dem Bildschirmboden).
+    fn on_window_or_taskbar(&self, inp: &Input) -> bool {
+        let Contact::Floor { seg, .. } = self.body.contact else { return false };
+        inp.segments
+            .iter()
+            .find(|s| s.id == seg)
+            .is_some_and(|s| matches!(s.owner, Owner::Taskbar | Owner::Window(_)))
     }
 
     fn available_pranks(&self, inp: &Input, cfg: &Config) -> Vec<State> {
@@ -640,7 +664,7 @@ impl Pet {
             return;
         }
         self.foot_acc += dx.abs();
-        if self.foot_acc >= 10.0 * cfg.scale {
+        if self.foot_acc >= self.foot_spacing.max(1.0) * cfg.scale {
             self.foot_acc = 0.0;
             out.push(Action::Footprint { x: self.body.x, y: self.body.y, facing: self.facing });
         }
@@ -651,6 +675,7 @@ impl Pet {
             State::Idle => Anim::Idle,
             State::Walk => Anim::Walk,
             State::Sit => Anim::Sit,
+            State::Watch => Anim::Watch,
             State::Sleep => Anim::Sleep,
             State::Climb { .. } => Anim::Climb,
             State::CeilingWalk => Anim::Ceiling,
@@ -765,7 +790,7 @@ mod tests {
     #[test]
     fn walks_and_leaves_footprints() {
         let mut cfg = Config::default();
-        cfg.weights = Weights { idle: 0, walk: 1, sit: 0, play: 0, chase: 0, prank: 0 };
+        cfg.weights = Weights { idle: 0, walk: 1, sit: 0, play: 0, chase: 0, prank: 0, watch: 0 };
         cfg.movement.climb = false;
         let mut s = Sim::new(cfg.clone(), 4);
         s.run(30.0, false);
@@ -780,7 +805,7 @@ mod tests {
     #[test]
     fn climbs_wall_and_reaches_ceiling() {
         let mut cfg = Config::default();
-        cfg.weights = Weights { idle: 0, walk: 1, sit: 0, play: 0, chase: 0, prank: 0 };
+        cfg.weights = Weights { idle: 0, walk: 1, sit: 0, play: 0, chase: 0, prank: 0, watch: 0 };
         cfg.movement.climb_chance = 1.0;
         cfg.movement.walk_speed = 200.0;
         let mut s = Sim::new(cfg.clone(), 5);
@@ -903,7 +928,7 @@ mod tests {
     #[test]
     fn toy_taken_sulks() {
         let mut cfg = Config::default();
-        cfg.weights = Weights { idle: 0, walk: 0, sit: 0, play: 1, chase: 0, prank: 0 };
+        cfg.weights = Weights { idle: 0, walk: 0, sit: 0, play: 1, chase: 0, prank: 0, watch: 0 };
         let mut s = Sim::new(cfg.clone(), 11);
         s.run(4.0, false);
         assert_eq!(s.pet.state, State::Play);
@@ -919,7 +944,7 @@ mod tests {
 
     fn prank_cfg() -> Config {
         let mut cfg = Config::default();
-        cfg.weights = Weights { idle: 1, walk: 0, sit: 0, play: 0, chase: 0, prank: 100 };
+        cfg.weights = Weights { idle: 1, walk: 0, sit: 0, play: 0, chase: 0, prank: 100, watch: 0 };
         cfg.chaos.prank_cooldown_secs = 0.0;
         cfg
     }
@@ -999,6 +1024,42 @@ mod tests {
         s.segs.pop();
         s.run(3.0, false);
         assert_eq!(s.pet.body.contact_seg(), Some(1));
+    }
+
+    #[test]
+    fn watches_only_on_window_or_taskbar() {
+        let mut cfg = Config::default();
+        cfg.weights = Weights { idle: 1, walk: 0, sit: 0, play: 0, chase: 0, prank: 0, watch: 100 };
+        // Bildschirmboden: nie
+        let mut s = Sim::new(cfg.clone(), 8);
+        s.run(120.0, false);
+        assert!(!s.visited(|st| *st == State::Watch));
+        // Taskleiste: ja, mit Rueckansicht
+        let mut s = Sim::new(cfg.clone(), 8);
+        s.segs.push(Segment { id: 9, kind: SegKind::Floor, owner: Owner::Taskbar, x: 0.0, y: H - 40.0, len: W });
+        s.run(120.0, false);
+        assert!(s.visited(|st| *st == State::Watch));
+        assert!(s.has(|a| *a == Action::SetAnim(Anim::Watch)));
+        // Schalter Eigenbeschaeftigung aus: nie
+        cfg.behavior.self_play = false;
+        let mut s = Sim::new(cfg, 8);
+        s.segs.push(Segment { id: 9, kind: SegKind::Floor, owner: Owner::Taskbar, x: 0.0, y: H - 40.0, len: W });
+        s.run(120.0, false);
+        assert!(!s.visited(|st| *st == State::Watch));
+    }
+
+    #[test]
+    fn throw_faces_flight_direction() {
+        let mut s = Sim::new(Config::default(), 2);
+        s.run(2.0, false);
+        s.pet.facing = 1;
+        s.frame(0.0, false, Some(MouseEvent::GrabStart), false, &[]);
+        let (x, y) = (s.pet.body.x, s.pet.body.y);
+        for k in 1..4 {
+            s.frame(0.0, false, Some(MouseEvent::GrabMove { x: x - 40.0 * k as f32, y: y - 100.0 }), false, &[]);
+        }
+        s.frame(0.0, false, Some(MouseEvent::GrabEnd), false, &[]);
+        assert_eq!(s.pet.facing, -1);
     }
 
     #[test]

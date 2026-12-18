@@ -120,6 +120,8 @@ pub struct Weights {
     pub play: u32,
     pub chase: u32,
     pub prank: u32,
+    /// Von hinten auf den Bildschirm schauen (nur auf Fensterkante/Taskleiste, Schalter self_play).
+    pub watch: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -261,7 +263,7 @@ impl Default for ChaosCfg {
 
 impl Default for Weights {
     fn default() -> Self {
-        Weights { idle: 30, walk: 40, sit: 15, play: 10, chase: 5, prank: 5 }
+        Weights { idle: 30, walk: 40, sit: 15, play: 10, chase: 5, prank: 5, watch: 10 }
     }
 }
 
