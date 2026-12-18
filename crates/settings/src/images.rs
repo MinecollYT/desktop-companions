@@ -126,12 +126,16 @@ fn ico_png(ico: &[u8], size: u8) -> Option<&[u8]> {
     })
 }
 
-/// Title bar icon: the largest multiple of 16 device px that fits 32 logical px; the hand-drawn
-/// 32 px entry when the size is a multiple of 32, otherwise the 16 px entry, scaled by an integer.
+/// Title bar icon, 32 logical px: the hand-drawn entry that fills the most device px with an integer
+/// factor (exact entry at 100/125/150/200 %, otherwise a smaller one scaled up without blur).
 fn app_icon(scale: f32) -> Option<Sprite> {
     const ICO: &[u8] = include_bytes!("../../../assets/icon/app.ico");
-    let device = ((32.0 * scale / 16.0).floor().max(1.0) as u32) * 16;
-    let src = if device.is_multiple_of(32) { 32 } else { 16 };
-    let img = image::load_from_memory(ico_png(ICO, src)?).ok()?.into_rgba8();
-    Some(upscale(&img, device as f32 / scale, scale))
+    let target = ((32.0 * scale).floor() as u32).max(16);
+    let (src, k) = [64u32, 48, 40, 32, 24, 20, 16]
+        .into_iter()
+        .filter(|&e| e <= target)
+        .map(|e| (e, target / e))
+        .max_by_key(|&(e, k)| (e * k, e))?;
+    let img = image::load_from_memory(ico_png(ICO, src as u8)?).ok()?.into_rgba8();
+    Some(upscale(&img, (src * k) as f32 / scale, scale))
 }
