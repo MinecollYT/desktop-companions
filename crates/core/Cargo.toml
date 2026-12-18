@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Plattformunabhaengige Logik fuer DesktopCompanions: Config, Mods, i18n, Physik, Verhalten, Sammeln, Timer"
 publish = false
+license-file.workspace = true
 
 [lib]
 name = "companion_core"

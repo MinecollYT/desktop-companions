@@ -3,6 +3,7 @@ name = "pets"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+license-file.workspace = true
 build = "build.rs"
 
 [[bin]]
