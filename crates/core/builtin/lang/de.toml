@@ -109,6 +109,11 @@ settings = "Einstellungen"
 mute = "Stumm"
 unmute = "Ton an"
 quit = "Beenden"
+pause = "Pausieren"
+resume = "Fortsetzen"
+no_food = "Kein Futter (Shop)"
+none = "Keine"
+this_pet = "Diesen Begleiter entfernen"
 
 [settings]
 title = "Einstellungen"
@@ -173,3 +178,92 @@ reminder = "Erinnerung: {label}"
 [achievement]
 unlocked = "Achievement freigeschaltet: {name}"
 
+
+# Einstellungsfenster
+[ui]
+window_title = "Desktop Companions - Optionen"
+minimize = "Minimieren"
+close = "Schließen"
+menu = "Menü"
+coins = "Münzen"
+on = "AN"
+off = "AUS"
+delete = "Löschen"
+error = "Fehler: {err}"
+
+[ui.tab]
+pets = "Tiere"
+wardrobe = "Garderobe"
+behavior = "Verhalten"
+focus = "Fokus"
+sound = "Sound"
+system = "System"
+achievements = "Erfolge"
+
+[ui.pets]
+title = "Wähle deine Truppe"
+count_size = "Anzahl + Größe"
+count = "Anzahl {name}"
+count_none = "Tier anklicken, um es auszuwählen"
+size = "Größe"
+selected = "ausgewählt"
+not_selected = "nicht ausgewählt"
+
+[ui.wardrobe]
+title = "Garderobe: {name}"
+no_pets = "Wähle zuerst im Reiter Tiere ein Tier aus."
+prev = "Vorheriges Tier"
+next = "Nächstes Tier"
+inventory = "Inventar"
+legend = "Rahmenfarbe = Seltenheit: grau Gewöhnlich, grün Ungewöhnlich, blau Selten, pink Episch, orange Legendär, türkis Exotisch. Grau mit Schloss = noch nicht gefunden, nur aus Geschenken."
+worn = "angelegt"
+locked = "gesperrt"
+food = "Futter"
+toy = "Spielzeug"
+decor = "Deko"
+stock = "Vorrat: {n}"
+
+[ui.behavior]
+mood = "Laune"
+folder = "Ordner"
+texts = "Texte"
+default_folder = "Standardordner"
+notes_file = "# Eigene Notizzettel. Eine Zeile pro Spruch in Anführungszeichen, Komma dazwischen."
+
+[ui.focus]
+box = "Focus Mode"
+minutes = "Minuten"
+less = "5 Minuten weniger"
+more = "5 Minuten mehr"
+hint = "Start über das Tray-Menü oder Rechtsklick aufs Tier. Im Fokus gibt es keine Streiche, keine Sounds und kein Cursor-Jagen."
+alarms = "Wecker"
+daily = "Täglich"
+new_alarm = "+ Wecker"
+alarm_default = "Wecker"
+reminders = "Erinnerungen"
+every = "alle"
+min = "Min."
+new_reminder = "+ Erinnerung"
+reminder_default = "Trink was"
+time = "Uhrzeit"
+label = "Text"
+edit_hint = "Tippen, Enter zum Übernehmen"
+
+[ui.sound]
+volume = "Lautstärke"
+quieter = "Leiser"
+louder = "Lauter"
+
+[ui.system]
+windows = "Windows"
+extras = "Extras"
+mods = "Mods + Config"
+open_folder = "Ordner öffnen"
+esc_label = "Esc halten (Sekunden, 0 = aus)"
+esc_info = "Esc {n} Sek. halten = Spiel vorbei, alle Tiere weg."
+esc_off = "Esc-Halten ist aus."
+
+[ui.ach]
+title = "Erfolge {n}/{m}"
+progress = "Fortschritt"
+done = "Fertig"
