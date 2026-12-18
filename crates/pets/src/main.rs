@@ -8,6 +8,7 @@
 
 mod app;
 mod assets;
+mod bubble;
 mod fx;
 mod gfx;
 mod layered;

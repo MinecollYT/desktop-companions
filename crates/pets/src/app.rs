@@ -31,7 +31,7 @@ use crate::layered::{Layered, TextBox, wide};
 use crate::sound::Player;
 use crate::text::{mmss, tr};
 use crate::update::{self, Updater};
-use crate::{assets, world};
+use crate::{assets, bubble, world};
 
 pub const T_TICK: usize = 1;
 pub const T_POP: usize = 2;
@@ -44,6 +44,8 @@ pub const WM_TRAY: u32 = WM_APP + 1;
 const ACTIVE_MS: u32 = 33;
 const STILL_MS: u32 = 500;
 const AUTOSTART_NAME: &str = "DesktopCompanions";
+const BUBBLE_BG: u32 = 0xFFFFFF;
+const BUBBLE_BORDER: u32 = 0x1E2430;
 
 pub fn unix_now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
@@ -112,6 +114,8 @@ pub struct PetRt {
     last_tick: Instant,
     /// A resting pet is only computed again from here on (next frame/decision, max 500 ms).
     due: Instant,
+    /// Visible pixels of the last composed frame in the canvas (l, t, r, b), for speech bubbles.
+    bbox: Option<(u32, u32, u32, u32)>,
 }
 
 impl PetRt {
@@ -146,6 +150,19 @@ enum PopKind {
 struct Popup {
     win: Layered,
     kind: PopKind,
+    /// Speech bubble that sticks to its pet.
+    bub: Option<Box<BubbleRt>>,
+}
+
+/// Speech bubble: rendered body (without tail), redrawn only when the tail moves or the scale changes.
+struct BubbleRt {
+    /// Pet ID (`None` = screen center).
+    pet: Option<u32>,
+    text: String,
+    scale: u32,
+    body: Image,
+    /// Last drawn tail (side, offset).
+    drawn: Option<(bubble::Side, i32)>,
 }
 
 #[derive(Clone, Debug)]
@@ -222,6 +239,10 @@ pub struct App {
     /// Window moves collected during one tick (BeginDeferWindowPos), null = immediate.
     defer: *mut core::ffi::c_void,
     pub upd: Updater,
+    /// Scratch list for bubble layout (no allocation per tick).
+    bub_taken: Vec<desktop::Rect>,
+    /// Test aid (DESKTOP_COMPANIONS_BUBBLES=<secs>): every pet talks once shortly after the start.
+    demo_bubbles: Option<f64>,
 }
 
 /// Timing per phase (only with DESKTOP_COMPANIONS_PROF=1), one line in prof.log every 10 s.
@@ -370,6 +391,8 @@ impl App {
             paused: false,
             focus: FocusTimer::default(),
             popups: Vec::new(),
+            bub_taken: Vec::new(),
+            demo_bubbles: std::env::var("DESKTOP_COMPANIONS_BUBBLES").ok().and_then(|v| v.parse().ok()),
             fx: Fx::new(seed ^ 0xF00D),
             fx_ms: 0,
             foots: HashMap::new(),
@@ -681,6 +704,7 @@ impl App {
                 typing_at: None,
                 last_tick: Instant::now(),
                 due: Instant::now(),
+                bbox: None,
             };
             if i < self.pets.len() {
                 self.pets[i] = rt;
@@ -907,6 +931,7 @@ impl App {
             })
             .collect();
         gfx::compose(&sheet, row, col, &layers, mirror, flip, &mut p.canvas);
+        p.bbox = gfx::opaque_bbox(&p.canvas);
         p.win.resize(cw, cw);
         gfx::scale_into(&p.canvas, s, p.win.buf());
         p.win.present(x, y, 255);
@@ -1068,6 +1093,16 @@ impl App {
             unsafe { EndDeferWindowPos(self.defer) };
             self.defer = std::ptr::null_mut();
         }
+        if let Some(secs) = self.demo_bubbles
+            && self.started.elapsed().as_secs_f32() > 1.5
+        {
+            self.demo_bubbles = None;
+            const TEXTS: [&str; 3] = ["Hallo!", "Du hast: Zylinder (Selten)", "Wecker: Teams-Meeting mit dem ganzen Team in fünf Minuten, Kaffee holen nicht vergessen"];
+            for i in 0..self.pets.len() {
+                self.bubble(Some(i), TEXTS[i % TEXTS.len()], secs);
+            }
+        }
+        self.layout_bubbles();
         let pending = std::mem::take(&mut self.pending);
         for &(id, a) in &pending {
             self.do_action(id, a);
@@ -1315,7 +1350,7 @@ impl App {
         if note {
             TextBox { text, bg: 0xFFF1A6, fg: 0x3A3020, border: 0xC9A93E, max_w: px(200), font_px: px(14), pad: px(10), tail: false }
         } else {
-            TextBox { text, bg: 0xFFFFFF, fg: 0x1E2430, border: 0x1E2430, max_w: px(240), font_px: px(13), pad: px(8), tail: true }
+            TextBox { text, bg: BUBBLE_BG, fg: 0x1E2430, border: BUBBLE_BORDER, max_w: px(240), font_px: px(13), pad: px(8), tail: true }
         }
     }
 
@@ -1324,24 +1359,90 @@ impl App {
         let mut win = self.text_box(text, true, s).render(&self.class);
         let (px, py) = self.place(win.w, win.h, x as i32 - win.w / 2, y as i32 - win.h);
         win.present(px, py, 255);
-        self.popups.push(Popup { win, kind });
+        self.popups.push(Popup { win, kind, bub: None });
     }
 
     /// Speech bubble above a pet (or screen center), disappears after `secs` or on click.
     pub fn bubble(&mut self, i: Option<usize>, text: &str, secs: f64) {
         let s = self.pet_scale(i);
-        let mut win = self.text_box(text, false, s).render(&self.class);
-        let (ax, ay) = match i.and_then(|i| self.pets.get(i)) {
-            Some(p) => (p.pet.body.x as i32, p.pet.body.y as i32 - (gfx::canvas_size(p.sheet.fs) * p.scale) as i32),
-            None => {
-                let wa = self.work_at(0, 0);
-                (wa.left + wa.width() / 2, wa.top + wa.height() / 2)
-            }
-        };
-        let (px, py) = self.place(win.w, win.h, ax - win.w / 4, ay - win.h);
-        win.present(px, py, 255);
-        self.popups.push(Popup { win, kind: PopKind::Bubble { until: unix_now() + secs } });
+        let body = self.bubble_body(text, s);
+        let win = Layered::new(&self.class, body.w as i32, body.h as i32, false);
+        let pet = i.and_then(|i| self.pets.get(i)).map(|p| p.pet.id);
+        let bub = BubbleRt { pet, text: text.to_string(), scale: s, body, drawn: None };
+        self.popups.push(Popup { win, kind: PopKind::Bubble { until: unix_now() + secs }, bub: Some(Box::new(bub)) });
+        self.layout_bubbles();
         self.schedule_popups();
+    }
+
+    fn bubble_body(&self, text: &str, s: u32) -> Image {
+        let m = bubble::Metrics::for_scale(s);
+        self.text_box(text, false, s).render_body(&self.class, m.unit, m.min_len())
+    }
+
+    /// Places all speech bubbles at their pets (in creation order, later ones avoid earlier
+    /// ones). Runs after every tick, so bubbles follow walking, climbing, held or thrown pets.
+    fn layout_bubbles(&mut self) {
+        if !self.popups.iter().any(|p| p.bub.is_some()) {
+            return;
+        }
+        let mut taken = std::mem::take(&mut self.bub_taken);
+        taken.clear();
+        for k in 0..self.popups.len() {
+            let Some(b) = self.popups[k].bub.as_deref() else { continue };
+            let pet = b.pet.and_then(|id| self.pet_index(id)).map(|i| &self.pets[i]);
+            if pet.is_some_and(|p| p.hidden) {
+                self.popups[k].win.show(false);
+                continue;
+            }
+            // Sprite box on screen, pose and pixel factor; without a pet: center of the main screen.
+            let (rect, pose, facing, s) = match pet {
+                Some(p) => {
+                    let s = p.scale.max(1) as i32;
+                    let (x, y) = p.win.pos;
+                    let (l, t, r, bt) = p.bbox.unwrap_or((0, 0, p.canvas.w, p.canvas.h));
+                    let rect = desktop::Rect::new(x + l as i32 * s, y + t as i32 * s, x + r as i32 * s, y + bt as i32 * s);
+                    let pose = match p.pet.body.contact {
+                        Contact::Ceiling { .. } => bubble::Pose::Ceiling,
+                        Contact::Wall { side, .. } => bubble::Pose::Wall { right: side > 0 },
+                        Contact::Floor { .. } => bubble::Pose::Floor,
+                        Contact::Air => bubble::Pose::Air,
+                    };
+                    (rect, pose, p.pet.facing, p.scale.max(1))
+                }
+                None => {
+                    let wa = self.monitors.iter().find(|m| m.primary).or(self.monitors.first()).map_or(desktop::Rect::new(0, 0, 1920, 1080), |m| m.work);
+                    let (cx, cy) = (wa.left + wa.width() / 2, wa.top + wa.height() / 2);
+                    (desktop::Rect::new(cx, cy, cx, cy), bubble::Pose::Floor, 1, eff_scale(&self.cfg, 96))
+                }
+            };
+            let work = self.work_at((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+            // Pet moved to a monitor with another DPI: render the body for the new pixel factor.
+            if b.scale != s {
+                let text = b.text.clone();
+                let body = self.bubble_body(&text, s);
+                let b = self.popups[k].bub.as_deref_mut().expect("bubble");
+                b.body = body;
+                b.scale = s;
+                b.drawn = None;
+            }
+            let pop = &mut self.popups[k];
+            let b = pop.bub.as_deref_mut().expect("bubble");
+            let m = bubble::Metrics::for_scale(s);
+            let req = bubble::Req { pet: rect, pose, facing, w: b.body.w as i32, h: b.body.h as i32, m, work };
+            let pl = bubble::place(&req, &taken);
+            taken.push(pl.win);
+            let key = (pl.side, pl.tail_at);
+            if b.drawn != Some(key) || !pop.win.visible {
+                let (w, h) = bubble::win_size(&b.body, pl.side, &m);
+                pop.win.resize(w, h);
+                bubble::draw(&b.body, pl.side, pl.tail_at, &m, 0xFF00_0000 | BUBBLE_BORDER, 0xFF00_0000 | BUBBLE_BG, pop.win.buf());
+                pop.win.present(pl.win.left, pl.win.top, 255);
+                b.drawn = Some(key);
+            } else {
+                pop.win.move_to(pl.win.left, pl.win.top);
+            }
+        }
+        self.bub_taken = taken;
     }
 
     fn spawn_meme(&mut self, i: usize, x: f32, y: f32, seed: u32) {
@@ -1372,7 +1473,7 @@ impl App {
         }
         let (px, py) = self.place(w, h, x as i32 - w / 2, y as i32 - h);
         win.present(px, py, 255);
-        self.popups.push(Popup { win, kind: PopKind::Meme });
+        self.popups.push(Popup { win, kind: PopKind::Meme, bub: None });
     }
 
     fn spawn_gift(&mut self) {
@@ -1412,7 +1513,7 @@ impl App {
         let gx = p.x as i32 + if self.pets[i].pet.facing > 0 { 12 * s } else { -24 * s };
         let (px, py) = self.place(w, h, gx, p.y as i32 - h);
         win.present(px, py, 255);
-        self.popups.push(Popup { win, kind: PopKind::Gift });
+        self.popups.push(Popup { win, kind: PopKind::Gift, bub: None });
         let msg = tr(&self.i18n, self.lang, "gift.ready").to_string();
         self.bubble(Some(i), &msg, 5.0);
     }
@@ -1452,6 +1553,7 @@ impl App {
             PopKind::Gift => self.open_gift(),
             _ => {
                 self.popups.remove(idx);
+                self.layout_bubbles();
             }
         }
     }
@@ -1473,6 +1575,7 @@ impl App {
             PopKind::Bubble { until } => now < until,
             _ => true,
         });
+        self.layout_bubbles();
         self.schedule_popups();
     }
 

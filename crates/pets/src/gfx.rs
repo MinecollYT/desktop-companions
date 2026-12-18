@@ -256,6 +256,22 @@ pub fn compose(sheet: &Sheet, row: u32, col: u32, layers: &[Layer], mirror: bool
     }
 }
 
+/// Box of all visible pixels: (left, top, right, bottom), right/bottom exclusive.
+pub fn opaque_bbox(img: &Image) -> Option<(u32, u32, u32, u32)> {
+    let (mut l, mut t, mut r, mut b) = (u32::MAX, u32::MAX, 0, 0);
+    for y in 0..img.h {
+        for x in 0..img.w {
+            if img.get(x, y) >> 24 != 0 {
+                l = l.min(x);
+                t = t.min(y);
+                r = r.max(x + 1);
+                b = b.max(y + 1);
+            }
+        }
+    }
+    (r > 0).then_some((l, t, r, b))
+}
+
 /// Nearest-neighbor, integer. `dst` has width `src.w * s`.
 pub fn scale_into(src: &Image, s: u32, dst: &mut [u32]) {
     let s = s as usize;
@@ -366,6 +382,15 @@ mod tests {
         let mut c = Image::new(canvas_size(4), canvas_size(4));
         compose(&s, 0, 0, &l, false, false, &mut c);
         assert_eq!(c.get(pad(4) + 1, pad(4) + 1), 0xFF0000FF);
+    }
+
+    #[test]
+    fn bbox_of_visible_pixels() {
+        let mut img = Image::new(6, 5);
+        assert_eq!(opaque_bbox(&img), None);
+        img.px[2 * 6 + 1] = 0xFF000000;
+        img.px[3 * 6 + 4] = 0x80000000;
+        assert_eq!(opaque_bbox(&img), Some((1, 2, 5, 4)));
     }
 
     #[test]

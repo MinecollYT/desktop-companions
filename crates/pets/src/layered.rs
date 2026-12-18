@@ -6,6 +6,8 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+use crate::gfx::Image;
+
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
@@ -206,6 +208,38 @@ fn colorref(c: u32) -> COLORREF {
 }
 
 impl TextBox<'_> {
+    /// Speech bubble body (pixel frame plus text, no tail) as an image, at least `min` wide and
+    /// high so the tail always fits. The tail is added by `bubble::draw`.
+    pub fn render_body(&self, class: &[u16], unit: i32, min: i32) -> Image {
+        let text: Vec<u16> = self.text.encode_utf16().collect();
+        unsafe {
+            let f = font(self.font_px);
+            let mut l = Layered::new(class, 1, 1, false);
+            let old_font = SelectObject(l.dc, f);
+            let mut r = RECT { left: 0, top: 0, right: self.max_w - 2 * self.pad, bottom: 0 };
+            DrawTextW(l.dc, text.as_ptr(), text.len() as i32, &mut r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+            let (w, h) = ((r.right + 2 * self.pad).max(min), (r.bottom + 2 * self.pad).max(min));
+            l.resize(w, h);
+            let mut img = crate::bubble::frame(w, h, unit, 0xFF00_0000 | self.border, 0xFF00_0000 | self.bg);
+            l.buf().copy_from_slice(&img.px);
+            SetBkMode(l.dc, TRANSPARENT as i32);
+            SetTextColor(l.dc, colorref(self.fg));
+            let (x0, y0) = ((w - r.right) / 2, (h - r.bottom) / 2);
+            let mut tr = RECT { left: x0, top: y0, right: x0 + r.right, bottom: y0 + r.bottom };
+            DrawTextW(l.dc, text.as_ptr(), text.len() as i32, &mut tr, DT_WORDBREAK | DT_NOPREFIX);
+            GdiFlush();
+            let buf = l.buf();
+            for (d, &s) in img.px.iter_mut().zip(buf.iter()) {
+                if *d != 0 {
+                    *d = s | 0xFF00_0000;
+                }
+            }
+            SelectObject(l.dc, old_font);
+            DeleteObject(f);
+            img
+        }
+    }
+
     /// Creates the window with finished content (not shown yet).
     pub fn render(&self, class: &[u16]) -> Layered {
         let text: Vec<u16> = self.text.encode_utf16().collect();
