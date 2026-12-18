@@ -533,8 +533,10 @@ id = "noslot"
         let c = Catalog::builtin();
         for a in &c.animals {
             assert_eq!(a.view("idle"), View::Front, "{}", a.id);
+            // Krabbe laeuft frontal seitwaerts (User-Entscheidung)
+            let want = if a.id == "crab" { View::Front } else { View::Side };
             for side in ["walk", "run", "fall", "climb", "ceiling", "carry"] {
-                assert_eq!(a.view(side), View::Side, "{} {side}", a.id);
+                assert_eq!(a.view(side), want, "{} {side}", a.id);
             }
             let w = &a.anims["watch"];
             assert_eq!(w.view, View::Back);

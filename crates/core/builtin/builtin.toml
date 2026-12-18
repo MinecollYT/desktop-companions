@@ -481,12 +481,11 @@ row = 1
 frames = 4
 fps = 8.0
 loop = true
-view = "side"
 anchors = [
-  { head = [15, 15], eyes = [21, 17], neck = [22, 22], body = [15, 24] },
-  { head = [15, 13], eyes = [21, 15], neck = [22, 21], body = [15, 23] },
-  { head = [15, 15], eyes = [21, 17], neck = [22, 22], body = [15, 24] },
-  { head = [15, 13], eyes = [21, 15], neck = [22, 21], body = [15, 23] },
+  { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] },
+  { head = [17, 13], eyes = [17, 15], neck = [17, 21], body = [17, 23] },
+  { head = [17, 15], eyes = [17, 17], neck = [17, 22], body = [17, 24] },
+  { head = [16, 13], eyes = [16, 15], neck = [16, 21], body = [16, 23] },
 ]
 
 [animal.anims.run]
@@ -494,12 +493,11 @@ row = 2
 frames = 4
 fps = 12.0
 loop = true
-view = "side"
 anchors = [
-  { head = [16, 16], eyes = [22, 18], neck = [23, 22], body = [16, 24] },
-  { head = [16, 12], eyes = [22, 14], neck = [23, 20], body = [16, 22] },
-  { head = [16, 16], eyes = [22, 18], neck = [23, 22], body = [16, 24] },
-  { head = [16, 12], eyes = [22, 14], neck = [23, 20], body = [16, 22] },
+  { head = [16, 16], eyes = [16, 18], neck = [16, 22], body = [16, 24] },
+  { head = [17, 12], eyes = [17, 14], neck = [17, 20], body = [17, 22] },
+  { head = [17, 16], eyes = [17, 18], neck = [17, 22], body = [17, 24] },
+  { head = [16, 12], eyes = [16, 14], neck = [16, 20], body = [16, 22] },
 ]
 
 [animal.anims.sit]
@@ -531,10 +529,9 @@ row = 5
 frames = 2
 fps = 8.0
 loop = true
-view = "side"
 anchors = [
-  { head = [15, 14], eyes = [21, 16], neck = [22, 21], body = [15, 23] },
-  { head = [15, 14], eyes = [21, 16], neck = [22, 21], body = [15, 23] },
+  { head = [16, 14], eyes = [16, 16], neck = [16, 21], body = [16, 23] },
+  { head = [16, 14], eyes = [16, 16], neck = [16, 21], body = [16, 23] },
 ]
 
 [animal.anims.held]
@@ -554,12 +551,11 @@ row = 7
 frames = 4
 fps = 8.0
 loop = true
-view = "side"
 anchors = [
-  { head = [16, 14], eyes = [22, 15], neck = [23, 22], body = [16, 24] },
-  { head = [16, 15], eyes = [22, 16], neck = [23, 21], body = [16, 23] },
-  { head = [16, 14], eyes = [22, 15], neck = [23, 22], body = [16, 24] },
-  { head = [16, 15], eyes = [22, 16], neck = [23, 21], body = [16, 23] },
+  { head = [17, 14], eyes = [18, 15], neck = [17, 22], body = [17, 24] },
+  { head = [17, 15], eyes = [18, 16], neck = [17, 21], body = [17, 23] },
+  { head = [17, 14], eyes = [18, 15], neck = [17, 22], body = [17, 24] },
+  { head = [17, 15], eyes = [18, 16], neck = [17, 21], body = [17, 23] },
 ]
 
 [animal.anims.ceiling]
@@ -567,12 +563,11 @@ row = 8
 frames = 4
 fps = 6.0
 loop = true
-view = "side"
 anchors = [
-  { head = [15, 6], eyes = [21, 8], neck = [22, 14], body = [15, 16] },
-  { head = [15, 6], eyes = [21, 8], neck = [22, 14], body = [15, 16] },
-  { head = [15, 6], eyes = [21, 8], neck = [22, 14], body = [15, 16] },
-  { head = [15, 6], eyes = [21, 8], neck = [22, 14], body = [15, 16] },
+  { head = [16, 6], eyes = [16, 7], neck = [16, 14], body = [16, 16] },
+  { head = [16, 6], eyes = [16, 7], neck = [16, 14], body = [16, 16] },
+  { head = [16, 6], eyes = [16, 7], neck = [16, 14], body = [16, 16] },
+  { head = [16, 6], eyes = [16, 7], neck = [16, 14], body = [16, 16] },
 ]
 
 [animal.anims.eat]
@@ -637,12 +632,11 @@ row = 14
 frames = 4
 fps = 8.0
 loop = true
-view = "side"
 anchors = [
-  { head = [15, 15], eyes = [21, 17], neck = [22, 22], body = [15, 24] },
-  { head = [15, 13], eyes = [21, 15], neck = [22, 21], body = [15, 23] },
-  { head = [15, 15], eyes = [21, 17], neck = [22, 22], body = [15, 24] },
-  { head = [15, 13], eyes = [21, 15], neck = [22, 21], body = [15, 23] },
+  { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] },
+  { head = [17, 13], eyes = [17, 15], neck = [17, 21], body = [17, 23] },
+  { head = [17, 15], eyes = [17, 17], neck = [17, 22], body = [17, 24] },
+  { head = [16, 13], eyes = [16, 15], neck = [16, 21], body = [16, 23] },
 ]
 
 [animal.anims.look]
