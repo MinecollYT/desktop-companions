@@ -17,7 +17,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use companion_core::behavior::State;
 use companion_core::mods::{AnimDef, Slot, View};
 use companion_core::{
-    Action, Anim, AnimalDef, Catalog, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
+    Action, Anim, AnimalDef, Catalog, Rarity, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
     Segment, SoundEvent, StatKind, paths, timers,
 };
 use desktop::{EscHold, Fullscreen, InputWatcher, Monitor, SurfaceWatcher, WindowId};
@@ -31,6 +31,7 @@ use crate::layered::{Layered, TextBox, wide};
 use crate::sound::Player;
 use crate::text::{mmss, tr};
 use crate::update::{self, Updater};
+use crate::notice::{self, Icon, Notice, Tone};
 use crate::{assets, bubble, world};
 
 pub const T_TICK: usize = 1;
@@ -44,8 +45,6 @@ pub const WM_TRAY: u32 = WM_APP + 1;
 const ACTIVE_MS: u32 = 33;
 const STILL_MS: u32 = 500;
 const AUTOSTART_NAME: &str = "DesktopCompanions";
-const BUBBLE_BG: u32 = 0xFFFFFF;
-const BUBBLE_BORDER: u32 = 0x1E2430;
 
 pub fn unix_now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
@@ -158,7 +157,7 @@ struct Popup {
 struct BubbleRt {
     /// Pet ID (`None` = screen center).
     pet: Option<u32>,
-    text: String,
+    notice: Notice,
     scale: u32,
     body: Image,
     /// Last drawn tail (side, offset).
@@ -1097,9 +1096,9 @@ impl App {
             && self.started.elapsed().as_secs_f32() > 1.5
         {
             self.demo_bubbles = None;
-            const TEXTS: [&str; 3] = ["Hallo!", "Du hast: Zylinder (Selten)", "Wecker: Teams-Meeting mit dem ganzen Team in fünf Minuten, Kaffee holen nicht vergessen"];
             for i in 0..self.pets.len() {
-                self.bubble(Some(i), TEXTS[i % TEXTS.len()], secs);
+                let n = self.demo_notice(i);
+                self.notify(Some(i), n, secs);
             }
         }
         self.layout_bubbles();
@@ -1292,8 +1291,13 @@ impl App {
         for ach in self.save.check_achievements(&self.catalog) {
             let key = self.catalog.achievements.iter().find(|a| a.id == ach).map_or(format!("ach.{ach}"), |a| a.name_key.clone());
             let name = tr(&self.i18n, self.lang, &key).to_string();
-            let msg = self.i18n.fmt("achievement.unlocked", &[("name", &name)]);
-            self.bubble(Some(i), &msg, 6.0);
+            let mut lines = vec![(Tone::Head, tr(&self.i18n, self.lang, "achievement.title").to_string()), (Tone::Body, name)];
+            let desc_key = format!("{key}_desc");
+            let desc = tr(&self.i18n, self.lang, &desc_key);
+            if desc != desc_key {
+                lines.push((Tone::Muted, desc.to_string()));
+            }
+            self.notify(Some(i), Notice { icon: Icon::Trophy, lines }, 8.0);
         }
         self.save_later();
     }
@@ -1350,7 +1354,7 @@ impl App {
         if note {
             TextBox { text, bg: 0xFFF1A6, fg: 0x3A3020, border: 0xC9A93E, max_w: px(200), font_px: px(14), pad: px(10), tail: false }
         } else {
-            TextBox { text, bg: BUBBLE_BG, fg: 0x1E2430, border: BUBBLE_BORDER, max_w: px(240), font_px: px(13), pad: px(8), tail: true }
+            TextBox { text, bg: notice::FILL & 0xFF_FFFF, fg: notice::TEXT & 0xFF_FFFF, border: notice::RIM & 0xFF_FFFF, max_w: px(240), font_px: px(13), pad: px(8), tail: true }
         }
     }
 
@@ -1362,21 +1366,52 @@ impl App {
         self.popups.push(Popup { win, kind, bub: None });
     }
 
-    /// Speech bubble above a pet (or screen center), disappears after `secs` or on click.
-    pub fn bubble(&mut self, i: Option<usize>, text: &str, secs: f64) {
+    /// Speech bubble at a pet (or screen center) with icon and styled lines (alarm, gift,
+    /// achievement, update). Disappears after `secs` or on click.
+    pub fn notify(&mut self, i: Option<usize>, notice: Notice, secs: f64) {
         let s = self.pet_scale(i);
-        let body = self.bubble_body(text, s);
+        let body = self.bubble_body(&notice, s);
         let win = Layered::new(&self.class, body.w as i32, body.h as i32, false);
         let pet = i.and_then(|i| self.pets.get(i)).map(|p| p.pet.id);
-        let bub = BubbleRt { pet, text: text.to_string(), scale: s, body, drawn: None };
+        let bub = BubbleRt { pet, notice, scale: s, body, drawn: None };
         self.popups.push(Popup { win, kind: PopKind::Bubble { until: unix_now() + secs }, bub: Some(Box::new(bub)) });
         self.layout_bubbles();
         self.schedule_popups();
     }
 
-    fn bubble_body(&self, text: &str, s: u32) -> Image {
+    /// Sample messages for DESKTOP_COMPANIONS_BUBBLES (one kind per pet).
+    fn demo_notice(&mut self, i: usize) -> Notice {
+        let t = |me: &Self, k: &str| tr(&me.i18n, me.lang, k).to_string();
+        match i % 5 {
+            0 => Notice::with(Icon::Bell, &self.i18n.fmt("alarm.ring", &[("label", "Teams-Meeting in fünf Minuten, Kaffee holen")])),
+            1 => {
+                let it = self.catalog.items.iter().find(|it| it.slot.is_some()).cloned();
+                let icon = it.as_ref().and_then(|it| self.image(it.base_dir.as_deref(), &it.sprite)).map_or(Icon::Gift, Icon::Item);
+                let name = it.map_or(String::new(), |it| t(self, &it.name_key));
+                let rarity = Rarity::Epic;
+                Notice {
+                    icon,
+                    lines: vec![(Tone::Muted, t(self, "gift.got_label")), (Tone::Body, name), (Tone::Color(notice::rarity_color(rarity)), t(self, rarity.key()))],
+                }
+            }
+            2 => Notice {
+                icon: Icon::Trophy,
+                lines: vec![(Tone::Head, t(self, "achievement.title")), (Tone::Body, t(self, "ach.thrown_10")), (Tone::Muted, t(self, "ach.thrown_10_desc"))],
+            },
+            3 => Notice::with(Icon::Download, &self.i18n.fmt("update.available", &[("version", "0.2.0")])),
+            _ => Notice::plain("Hallo!"),
+        }
+    }
+
+    /// Pixel font body; text the pixel font can't show (e.g. CJK alarm labels) uses the system font.
+    fn bubble_body(&self, n: &Notice, s: u32) -> Image {
         let m = bubble::Metrics::for_scale(s);
-        self.text_box(text, false, s).render_body(&self.class, m.unit, m.min_len())
+        if n.pixel_ok() {
+            notice::render(n, m.unit)
+        } else {
+            let text = n.text();
+            self.text_box(&text, false, s).render_body(&self.class, m.unit, m.min_len())
+        }
     }
 
     /// Places all speech bubbles at their pets (in creation order, later ones avoid earlier
@@ -1418,8 +1453,7 @@ impl App {
             let work = self.work_at((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
             // Pet moved to a monitor with another DPI: render the body for the new pixel factor.
             if b.scale != s {
-                let text = b.text.clone();
-                let body = self.bubble_body(&text, s);
+                let body = self.bubble_body(&b.notice.clone(), s);
                 let b = self.popups[k].bub.as_deref_mut().expect("bubble");
                 b.body = body;
                 b.scale = s;
@@ -1435,7 +1469,7 @@ impl App {
             if b.drawn != Some(key) || !pop.win.visible {
                 let (w, h) = bubble::win_size(&b.body, pl.side, &m);
                 pop.win.resize(w, h);
-                bubble::draw(&b.body, pl.side, pl.tail_at, &m, 0xFF00_0000 | BUBBLE_BORDER, 0xFF00_0000 | BUBBLE_BG, pop.win.buf());
+                bubble::draw(&b.body, pl.side, pl.tail_at, &m, notice::RIM, notice::FILL, pop.win.buf());
                 pop.win.present(pl.win.left, pl.win.top, 255);
                 b.drawn = Some(key);
             } else {
@@ -1515,7 +1549,7 @@ impl App {
         win.present(px, py, 255);
         self.popups.push(Popup { win, kind: PopKind::Gift, bub: None });
         let msg = tr(&self.i18n, self.lang, "gift.ready").to_string();
-        self.bubble(Some(i), &msg, 5.0);
+        self.notify(Some(i), Notice::with(Icon::Gift, &msg), 5.0);
     }
 
     fn open_gift(&mut self) {
@@ -1523,16 +1557,21 @@ impl App {
         let now = unix_now() as i64;
         let res = self.save.open_gift(&self.catalog, &self.cfg.gifts, &mut self.rng, now);
         if let Some(r) = res {
-            let item_key = self.catalog.item(&r.item).map_or(format!("item.{}", r.item), |it| it.name_key.clone());
+            let def = self.catalog.item(&r.item).cloned();
+            let item_key = def.as_ref().map_or(format!("item.{}", r.item), |it| it.name_key.clone());
             let item = tr(&self.i18n, self.lang, &item_key).to_string();
             let rarity = tr(&self.i18n, self.lang, r.rarity.key()).to_string();
-            let mut msg = self.i18n.fmt("gift.got", &[("item", &item), ("rarity", &rarity)]);
+            let icon = def.and_then(|it| self.image(it.base_dir.as_deref(), &it.sprite)).map_or(Icon::Gift, Icon::Item);
+            let mut lines = vec![
+                (Tone::Muted, tr(&self.i18n, self.lang, "gift.got_label").to_string()),
+                (Tone::Body, item),
+                (Tone::Color(notice::rarity_color(r.rarity)), rarity),
+            ];
             if r.duplicate {
-                msg.push('\n');
-                msg += &self.i18n.fmt("gift.duplicate", &[("coins", &r.coins.to_string())]);
+                lines.push((Tone::Muted, self.i18n.fmt("gift.duplicate", &[("coins", &r.coins.to_string())])));
             }
             let who = if self.pets.is_empty() { None } else { Some(0) };
-            self.bubble(who, &msg, 8.0);
+            self.notify(who, Notice { icon, lines }, 8.0);
             if let Some(i) = who {
                 self.play_sound(i, SoundEvent::Happy);
                 self.check_achievements(i);
@@ -1612,7 +1651,7 @@ impl App {
         for &a in &fired {
             let label = self.cfg.alarms[a].label.clone();
             let msg = self.i18n.fmt("alarm.ring", &[("label", &label)]);
-            self.alert(&msg);
+            self.alert(Notice::with(Icon::Bell, &msg));
         }
         if !fired.is_empty() {
             self.save_config(|c, me| c.alarms = me.alarms.clone());
@@ -1620,13 +1659,13 @@ impl App {
         for r in timers::due_reminders(&mut self.cfg.reminders, now) {
             let label = self.cfg.reminders[r].label.clone();
             let msg = self.i18n.fmt("alarm.reminder", &[("label", &label)]);
-            self.alert(&msg);
+            self.alert(Notice::with(Icon::Bell, &msg));
         }
         let focus_over = self.cfg.focus.until_unix.is_some_and(|t| t as f64 <= now);
         if self.focus.tick(now) || focus_over {
             self.set_focus(None);
             let msg = tr(&self.i18n, self.lang, "focus.done").to_string();
-            self.alert(&msg);
+            self.alert(Notice::with(Icon::Clock, &msg));
             if !self.pets.is_empty() {
                 self.stat(0, StatKind::FocusDone);
             }
@@ -1637,9 +1676,9 @@ impl App {
         self.reschedule();
     }
 
-    fn alert(&mut self, msg: &str) {
+    fn alert(&mut self, msg: Notice) {
         let who = if self.pets.is_empty() { None } else { Some(0) };
-        self.bubble(who, msg, 15.0);
+        self.notify(who, msg, 15.0);
         if let Some(i) = who
             && self.cfg.sound.animal_sounds
         {
@@ -1784,7 +1823,7 @@ impl App {
         if !self.focus.active(unix_now()) {
             let msg = self.i18n.fmt(key, &[("version", &v)]);
             let who = if self.pets.is_empty() { None } else { Some(0) };
-            self.bubble(who, &msg, 12.0);
+            self.notify(who, Notice::with(Icon::Download, &msg), 12.0);
         }
     }
 
@@ -1923,7 +1962,7 @@ impl App {
                 self.set_focus(Some(unix_now() as i64 + (mins * 60.0) as i64));
                 let msg = self.i18n.fmt("focus.active", &[("time", &mmss(mins as f64 * 60.0))]);
                 let who = if self.pets.is_empty() { None } else { Some(0) };
-                self.bubble(who, &msg, 4.0);
+                self.notify(who, Notice::with(Icon::Clock, &msg), 4.0);
             }
             Cmd::FocusStop => self.set_focus(None),
             Cmd::ToggleMute => {

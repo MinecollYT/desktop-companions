@@ -12,6 +12,10 @@ mod bubble;
 mod fx;
 mod gfx;
 mod layered;
+mod notice;
+mod pixfont;
+#[cfg(test)]
+mod preview;
 mod single;
 mod sound;
 mod text;

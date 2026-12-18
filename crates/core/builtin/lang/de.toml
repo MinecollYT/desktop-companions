@@ -159,6 +159,7 @@ ready = "Ein Geschenk wartet!"
 open = "Geschenk öffnen"
 next_in = "Nächstes Geschenk in {time}"
 got = "Du hast: {item} ({rarity})"
+got_label = "Neues Item"
 duplicate = "Doppelt! +{coins} Münzen"
 
 [shop]
@@ -178,6 +179,7 @@ reminder = "Erinnerung: {label}"
 
 [achievement]
 unlocked = "Achievement freigeschaltet: {name}"
+title = "ACHIEVEMENT FREIGESCHALTET"
 
 
 # Einstellungsfenster

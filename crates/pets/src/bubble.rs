@@ -39,6 +39,9 @@ pub enum Pose {
     Air,
 }
 
+/// Smallest body edge in bubble pixels (tail base plus the corners on both sides).
+pub const MIN_ART: i32 = 13;
+
 /// Sizes in physical pixels derived from the pet's pixel factor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Metrics {
@@ -55,13 +58,13 @@ pub struct Metrics {
 impl Metrics {
     pub fn for_scale(s: u32) -> Metrics {
         let unit = (s as i32 + 1) / 2;
-        let tail = 5 * unit;
-        Metrics { unit, tail, margin: tail + 2 * unit, gap: 2 * unit }
+        let tail = 3 * unit;
+        Metrics { unit, tail, margin: (MIN_ART / 2) * unit, gap: 2 * unit }
     }
 
     /// Smallest body length along the tail edge, so the tail always fits.
     pub fn min_len(&self) -> i32 {
-        2 * self.margin + self.unit
+        MIN_ART * self.unit
     }
 }
 
