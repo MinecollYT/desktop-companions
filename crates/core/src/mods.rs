@@ -154,6 +154,13 @@ pub enum FootMode {
     Trail,
 }
 
+/// Obergrenzen fuer Zahlen aus Mod-Dateien (siehe `AnimalDef::sanitize`).
+pub const MAX_FRAME_SIZE: u32 = 256;
+pub const MAX_FRAMES: u32 = 64;
+pub const MAX_ROWS: u32 = 256;
+pub const MAX_VARIANTS: usize = 16;
+pub const MAX_PARTICLES_PER_STEP: u32 = 16;
+
 /// Fussspur eines Tiers. Sprite nach rechts gezeichnet (links spiegelt die App), x-Mitte auf der
 /// Tierposition.
 ///
@@ -303,7 +310,36 @@ impl AnimalDef {
         self.anim(anim).map(|a| a.view).unwrap_or_default()
     }
 
+    /// Zahlen aus Mod-Dateien in sichere Grenzen bringen (keine Division durch 0, keine riesigen
+    /// Schleifen/Allokationen, kein NaN). Wird nach jedem Laden aufgerufen.
+    fn sanitize(&mut self) {
+        let fin = |v: f32, d: f32, lo: f32, hi: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        self.frame_size = self.frame_size.clamp(1, MAX_FRAME_SIZE);
+        self.speed = fin(self.speed, 1.0, 0.1, 5.0);
+        for a in self.anims.values_mut() {
+            a.row = a.row.min(MAX_ROWS);
+            a.frames = a.frames.clamp(1, MAX_FRAMES);
+            a.fps = fin(a.fps, 6.0, 0.0, 60.0);
+            a.anchors.truncate(MAX_FRAMES as usize);
+            let n = a.frames;
+            a.contact.retain(|&c| c < n);
+            a.contact.sort_unstable();
+            a.contact.dedup();
+        }
+        let fp = &mut self.footprint;
+        fp.spacing = fin(fp.spacing, 10.0, 1.0, 256.0);
+        fp.variants.truncate(MAX_VARIANTS);
+        if let Some(p) = &mut fp.particles {
+            p.count = p.count.clamp(1, MAX_PARTICLES_PER_STEP);
+            p.colors.truncate(MAX_VARIANTS);
+        }
+        for list in self.sounds.values_mut() {
+            list.truncate(MAX_VARIANTS);
+        }
+    }
+
     fn fill_standard(&mut self) {
+        self.sanitize();
         if self.name_key.is_empty() {
             self.name_key = format!("animal.{}", self.id);
         }
@@ -679,6 +715,36 @@ pivot = [4, 7]
         for v in [View::Front, View::Side, View::Back] {
             assert_eq!(h.view_sprite(v), Some(("hat.png", [4, 7], false)));
         }
+    }
+
+    #[test]
+    fn mod_numbers_are_clamped() {
+        let mut c = Catalog::builtin();
+        c.merge_str(
+            r##"
+[[animal]]
+id = "evil"
+sheet = "e.png"
+frame_size = 0
+speed = 1e30
+footprint = { sprite = "a.png", spacing = 0.0, particles = { kind = "dust", colors = ["#ffffff"], count = 4294967295 } }
+[animal.anims.walk]
+row = 4000000000
+frames = 0
+fps = -5.0
+contact = [7, 0, 0, 99]
+"##,
+            None,
+        )
+        .unwrap();
+        let a = c.animal("evil").unwrap();
+        assert_eq!(a.frame_size, 1);
+        assert_eq!(a.speed, 5.0);
+        assert_eq!(a.footprint.spacing, 1.0);
+        assert_eq!(a.footprint.particles.as_ref().unwrap().count, MAX_PARTICLES_PER_STEP);
+        let w = &a.anims["walk"];
+        assert_eq!((w.row, w.frames, w.fps), (MAX_ROWS, 1, 0.0));
+        assert_eq!(w.contact, vec![0]);
     }
 
     #[test]

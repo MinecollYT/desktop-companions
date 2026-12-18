@@ -25,6 +25,9 @@ const UP: i32 = 18;
 const DOWN: i32 = 6;
 /// Raster fuer die Fensterbreite (weniger Neuanlagen der DIB beim Laufen).
 const GRID: i32 = 64;
+/// Harte Obergrenzen pro Kante (aelteste werden verworfen), unabhaengig von Mod-Werten.
+const MAX_PARTS: usize = 256;
+const MAX_STAMPS: usize = 512;
 
 /// Abdruck-Satz eines Tiers (aus `FootprintDef`, einmal pro Tierart aufgeloest).
 pub struct FootFx {
@@ -156,6 +159,13 @@ fn scale_alpha(c: u32, k: f32) -> u32 {
 }
 
 impl Layer {
+    fn push_stamp(&mut self, st: Stamp) {
+        if self.stamps.len() >= MAX_STAMPS {
+            self.stamps.remove(0);
+        }
+        self.stamps.push(st);
+    }
+
     fn top(&self) -> i32 {
         self.edge - UP * self.smax
     }
@@ -377,15 +387,15 @@ impl Fx {
             });
         }
         let parts = foot.parts.as_ref().map(|ps| {
-            let c = ps.count.max(1);
-            let n = if run { c + r.below(3) as u32 } else { c - 1 + r.below(2) as u32 };
+            let c = ps.count.clamp(1, 16);
+            let n = if run { c.saturating_add(r.below(3) as u32) } else { (c - 1).saturating_add(r.below(2) as u32) };
             (ps, n.max(1))
         });
         let fxx = x + facing as f32 * 2.0 * s as f32;
         let l = Self::layer(&mut self.layers, edge);
         if let Some(st) = stamp {
             l.reserve(st.x, st.x + st.img.w as i32 * s, s);
-            l.stamps.push(st);
+            l.push_stamp(st);
         }
         if let Some((ps, n)) = parts {
             Self::spray(l, &mut self.rng, ps, n, fxx, edge, -facing as f32, s, t, false);
@@ -444,9 +454,9 @@ impl Fx {
         });
         let l = Self::layer(&mut self.layers, edge);
         l.reserve(left, left + img.w as i32 * s, s);
-        l.stamps.push(st);
+        l.push_stamp(st);
         if let Some(d) = drip {
-            l.stamps.push(d);
+            l.push_stamp(d);
         }
     }
 
@@ -454,7 +464,7 @@ impl Fx {
     pub fn land(&mut self, foot: &FootFx, x: f32, edge: i32, s: i32) {
         let Some(ps) = foot.parts.as_ref() else { return };
         let t = self.now();
-        let n = ps.count.max(1) * 3;
+        let n = ps.count.clamp(1, 16).saturating_mul(3);
         let l = Self::layer(&mut self.layers, edge);
         Self::spray(l, &mut self.rng, ps, n, x, edge, 0.0, s, t, true);
     }
@@ -466,6 +476,9 @@ impl Fx {
         }
         let sf = s as f32;
         l.reserve(x as i32 - 20 * s, x as i32 + 20 * s, s);
+        let n = (n as usize).min(MAX_PARTS);
+        let over = (l.parts.len() + n).saturating_sub(MAX_PARTS);
+        l.parts.drain(..over.min(l.parts.len()));
         for _ in 0..n {
             let p = params(ps.kind);
             // Landung: Wolke unter dem ganzen Koerper, fliegt nach aussen (sonst verdeckt das Tier sie)
@@ -621,6 +634,23 @@ mod tests {
             l.advance(t, 0.1);
         }
         assert!(l.parts.is_empty());
+    }
+
+    #[test]
+    fn particle_cap() {
+        let mut l = layer();
+        let mut r = Rng::new(5);
+        let ps = PartSpec { kind: ParticleKind::Dust, colors: vec![0xFFFF_FFFF], count: u32::MAX };
+        for _ in 0..10 {
+            Fx::spray(&mut l, &mut r, &ps, u32::MAX, 50.0, 100, 1.0, 1, 0.0, true);
+        }
+        assert!(l.parts.len() <= MAX_PARTS);
+        let mut fx = Fx::new(1);
+        let f = FootFx { parts: Some(ps), ..foot(true) };
+        fx.land(&f, 10.0, 100, 1);
+        let mut lv = 0;
+        fx.step(StepArgs { foot: &f, x: 0.0, edge: 100, facing: 1, s: 1, side: 0, last_var: &mut lv, run: true });
+        assert!(fx.layers[0].parts.len() <= MAX_PARTS);
     }
 
     #[test]
