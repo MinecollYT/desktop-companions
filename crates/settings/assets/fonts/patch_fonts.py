@@ -1,11 +1,11 @@
-"""Pixelify Sans: Oeffnung des grossen C vergroessern (sonst in 16-20 px kaum von O zu unterscheiden)
-und Ligaturen entfernen (fi/fl sehen in der Pixel-Font kaputt aus, z. B. "ConAg").
-Ziffern 0-9 durch klare 5x7-Pixelziffern im Raster der Font ersetzen (2 sah aus wie ein
-verdrehtes S, 5 wie S).
+"""Pixelify Sans: widen the opening of the capital C (otherwise it is hard to tell from O at 16-20 px)
+and remove ligatures (fi/fl look broken in the pixel font, e.g. "ConAg").
+Replace digits 0-9 with clear 5x7 pixel digits on the font grid (2 looked like a
+twisted S, 5 like S).
 
-Aufruf: python -I patch_fonts.py <ttf> ...  (veraendert die Dateien direkt; Quelle sind die woff2 aus
-prototypes/settings/fonts, umgewandelt mit fontTools). Die beiden rechten Arme des C werden auf
-die Hoehe der Ecken gekuerzt, wie beim kleinen c. OFL 1.1 ohne Reserved Font Name.
+Usage: python -I patch_fonts.py <ttf> ...  (modifies the files in place; the source is the upstream woff2
+converted with fontTools). The two right arms of the C are shortened to the height of the
+corners, like on the lowercase c. OFL 1.1 without Reserved Font Name.
 """
 import sys
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -26,7 +26,7 @@ DIGITS = {
 
 
 def pixel_digits(t, x0, x1, y0, y1):
-    """Ziffern als 5x7-Raster zwischen x0..x1 und y0..y1 (Masse des C)."""
+    """Digits as a 5x7 grid between x0..x1 and y0..y1 (dimensions of the C)."""
     cmap = t.getBestCmap()
     pw, ph = (x1 - x0) / 5, (y1 - y0) / 7
     for ch, rows in DIGITS.items():
@@ -37,7 +37,7 @@ def pixel_digits(t, x0, x1, y0, y1):
                     continue
                 l, rr = round(x0 + col * pw), round(x0 + (col + 1) * pw)
                 top, bot = round(y1 - r * ph), round(y1 - (r + 1) * ph)
-                # Uhrzeigersinn = Aussenkontur in TrueType
+                # clockwise = outer contour in TrueType
                 pen.moveTo((l, bot))
                 pen.lineTo((l, top))
                 pen.lineTo((rr, top))
@@ -51,9 +51,9 @@ for path in sys.argv[1:]:
     g = t["glyf"]["C"]
     c = list(g.coordinates)
     ys = sorted({y for _, y in c})
-    # ys: [unten, Ecke unten, Innen unten, Armende unten, Armanfang oben, Innen oben, Ecke oben, oben]
+    # ys: [bottom, bottom corner, bottom inner, bottom arm end, top arm start, top inner, top corner, top]
     low_end, top_start = ys[3], ys[4]
-    step = ys[1] - ys[0]  # Hoehe einer Pixelstufe
+    step = ys[1] - ys[0]  # height of one pixel step
     new_low, new_top = ys[1] + step, ys[6] - step
     g.coordinates = type(g.coordinates)([(x, new_low if y == low_end else new_top if y == top_start else y) for x, y in c])
     xs = sorted({x for x, _ in c})

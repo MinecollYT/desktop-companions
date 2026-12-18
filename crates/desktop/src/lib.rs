@@ -1,7 +1,7 @@
-//! Win32-Umgebung fuer die Desktop-Tiere, unabhaengig vom Rendering.
+//! Win32 environment for the desktop pets, independent of rendering.
 //!
-//! Alle Koordinaten sind physische Pixel. Dafuer zuerst [`enable_per_monitor_dpi`] aufrufen
-//! (oder Manifest mit PerMonitorV2).
+//! All coordinates are physical pixels. Call [`enable_per_monitor_dpi`] first
+//! (or use a manifest with PerMonitorV2).
 
 mod geom;
 mod input;
@@ -22,10 +22,10 @@ pub use windows_env::{
     MoveError, SurfaceWatcher, WindowInfo, move_window, scan_surfaces, visible_windows, window_rect,
 };
 
-/// Fensterkennung (HWND als Zahl), damit Nutzer ohne windows-rs auskommen.
+/// Window identifier (HWND as a number), so users get by without windows-rs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct WindowId(pub isize);
 
-/// Monitorkennung (HMONITOR als Zahl). Nur bis zur naechsten Anzeigeaenderung gueltig.
+/// Monitor identifier (HMONITOR as a number). Valid only until the next display change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct MonitorId(pub isize);

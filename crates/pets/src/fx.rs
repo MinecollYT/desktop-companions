@@ -368,7 +368,7 @@ impl Layer {
                     p.vx = 0.0;
                     p.vy = 0.0;
                 } else {
-                    p.born = f32::NEG_INFINITY; // stirbt
+                    p.born = f32::NEG_INFINITY; // dies
                 }
             }
         }

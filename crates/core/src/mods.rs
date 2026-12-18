@@ -1,10 +1,10 @@
-//! Mod-Format: Tiere, Items (Accessoires, Futter, Spielzeug, Deko), Achievements.
+//! Mod format: pets, items (accessories, food, toys, decorations), achievements.
 //!
-//! Eingebauter Standard kommt aus `builtin/builtin.toml`. Ein Mod ist ein
-//! Unterordner im Mod-Ordner mit `mod.toml` (gleiches Format) und optional
-//! `lang/<code>.toml`. Gleiche ID in einem Mod ueberschreibt den Standard.
-//! Pfade in einem Mod sind relativ zu dessen Ordner (`base_dir`), beim
-//! Standard relativ zum Asset-Ordner der App (`base_dir == None`).
+//! The built-in default comes from `builtin/builtin.toml`. A mod is a
+//! subfolder of the mods folder with `mod.toml` (same format) and optionally
+//! `lang/<code>.toml`. The same ID in a mod overrides the default.
+//! Paths in a mod are relative to its folder (`base_dir`); for the
+//! default, relative to the app's asset folder (`base_dir == None`).
 
 use crate::collect::StatKind;
 use crate::{Error, load_toml};
@@ -31,7 +31,7 @@ impl Rarity {
     pub const ALL: [Rarity; 6] =
         [Rarity::Common, Rarity::Uncommon, Rarity::Rare, Rarity::Epic, Rarity::Legendary, Rarity::Exotic];
 
-    /// i18n-Schluessel, z. B. "rarity.epic"
+    /// i18n key, e.g. "rarity.epic"
     pub fn key(self) -> &'static str {
         match self {
             Rarity::Common => "rarity.common",
@@ -44,7 +44,7 @@ impl Rarity {
     }
 }
 
-/// Wo ein Accessoire sitzt.
+/// Where an accessory sits.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum Slot {
@@ -54,7 +54,7 @@ pub enum Slot {
     Body,
 }
 
-/// Ankerpunkte (Pixel im 32x32-Frame) fuer Accessoires.
+/// Anchor points (pixels in the 32x32 frame) for accessories.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct Anchors {
@@ -75,8 +75,8 @@ impl Anchors {
     }
 }
 
-/// Ansicht einer Animation. Seitenansicht ist nach rechts gezeichnet (links spiegelt die App),
-/// Rueckansicht zeigt das Tier von hinten (schaut auf den Bildschirm).
+/// View of an animation. The side view is drawn facing right (the app mirrors it for left),
+/// the back view shows the pet from behind (looking at the screen).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
 pub enum View {
@@ -86,7 +86,7 @@ pub enum View {
     Back,
 }
 
-/// Eine Animation = eine Zeile im Sprite-Sheet.
+/// One animation = one row in the sprite sheet.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct AnimDef {
@@ -95,13 +95,13 @@ pub struct AnimDef {
     pub fps: f32,
     #[serde(rename = "loop")]
     pub looped: bool,
-    /// Ansicht (front, side, back). Bestimmt, welche Accessoire-Variante gezeichnet wird.
+    /// View (front, side, back). Determines which accessory variant is drawn.
     pub view: View,
-    /// Pro Frame. Kuerzer als `frames` = letzter Eintrag gilt weiter,
-    /// leer = `default_anchors` des Tiers.
+    /// Per frame. Shorter than `frames` = the last entry continues to apply;
+    /// empty = the pet's `default_anchors`.
     pub anchors: Vec<Anchors>,
-    /// Frames, in denen ein Fuss aufsetzt (walk/run): Fussabdruck und Partikel genau dann.
-    /// Leer = Abdruecke nach Laufstrecke (`footprint.spacing`).
+    /// Frames in which a foot lands (walk/run): footprint and particles exactly then.
+    /// Empty = footprints by walked distance (`footprint.spacing`).
     pub contact: Vec<u32>,
 }
 
@@ -112,7 +112,7 @@ impl Default for AnimDef {
 }
 
 impl AnimDef {
-    /// Frame-Index zu einer Laufzeit in Sekunden.
+    /// Frame index for a runtime in seconds.
     pub fn frame_at(&self, t: f32) -> u32 {
         let n = self.frames.max(1);
         let f = (t.max(0.0) * self.fps.max(0.0)) as u32;
@@ -120,9 +120,9 @@ impl AnimDef {
     }
 }
 
-/// Standard-Layout der Sprite-Sheets: (Name, Zeile, Frames, fps, loop).
-/// Fehlt eine Animation in einer Tier-Definition, wird sie hiermit ergaenzt (Ansicht dann front).
-/// Neue Animationen nur anhaengen, damit bestehende Zeilen gueltig bleiben.
+/// Default layout of the sprite sheets: (name, row, frames, fps, loop).
+/// If an animation is missing in a pet definition, it is filled in from this (view then front).
+/// Only append new animations so existing rows stay valid.
 pub const STANDARD_ANIMS: &[(&str, u32, u32, f32, bool)] = &[
     ("idle", 0, 4, 4.0, true),
     ("walk", 1, 4, 8.0, true),
@@ -143,43 +143,43 @@ pub const STANDARD_ANIMS: &[(&str, u32, u32, f32, bool)] = &[
     ("watch", 16, 8, 2.0, true),
 ];
 
-/// Wie die Fussspur gelegt wird.
+/// How the footprint trail is laid.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum FootMode {
-    /// Einzelne Abdruecke im Abstand `spacing`.
+    /// Single footprints at distance `spacing`.
     #[default]
     Step,
-    /// Durchgehende Spur: Kachel alle `spacing` px aneinandergereiht (spacing = Kachelbreite).
+    /// Continuous trail: a tile every `spacing` px, laid end to end (spacing = tile width).
     Trail,
 }
 
-/// Obergrenzen fuer Zahlen aus Mod-Dateien (siehe `AnimalDef::sanitize`).
+/// Upper limits for numbers from mod files (see `AnimalDef::sanitize`).
 pub const MAX_FRAME_SIZE: u32 = 256;
 pub const MAX_FRAMES: u32 = 64;
 pub const MAX_ROWS: u32 = 256;
 pub const MAX_VARIANTS: usize = 16;
 pub const MAX_PARTICLES_PER_STEP: u32 = 16;
 
-/// Fussspur eines Tiers. Sprite nach rechts gezeichnet (links spiegelt die App), x-Mitte auf der
-/// Tierposition.
+/// Footprint trail of a pet. Sprite drawn facing right (the app mirrors it for left), x-center on the
+/// pet position.
 ///
-/// - Ohne `variants` (alte Mods): `sprite` ist ein ganzer Abdruck, Unterkante auf dem Boden.
-/// - Mit `variants` (eingebaut): je Variante ein einzelner, flacher Fuss (2-4 px hoch, Boden von
-///   schraeg vorne). Die App legt ihn direkt auf die Kante, wechselt linker/rechter Fuss (rechts =
-///   vertikal gespiegelt, eine Reihe naeher) und variiert Deckkraft, Versatz, Anschnitt und Schmierer.
-///   Bei `trail` sind die Varianten Kacheln (Breite = `spacing`), nach Dicke sortiert; die App
-///   wechselt zwischen Nachbarn, damit die Dicke weich schwankt.
+/// - Without `variants` (old mods): `sprite` is a whole footprint, bottom edge on the floor.
+/// - With `variants` (built-in): one single, flat foot per variant (2-4 px tall, floor seen from
+///   the front at an angle). The app places it directly on the edge, alternates left/right foot (right =
+///   vertically mirrored, one row closer) and varies opacity, offset, cropping and smears.
+///   For `trail` the variants are tiles (width = `spacing`) sorted by thickness; the app
+///   switches between neighbors so the thickness varies smoothly.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct FootprintDef {
     pub sprite: String,
     pub variants: Vec<String>,
     pub mode: FootMode,
-    /// Abstand in Sprite-Pixeln (wird mit der Groesse skaliert). Bei Kontakt-Frames (`AnimDef::contact`)
-    /// nur noch fuer `trail` genutzt.
+    /// Spacing in sprite pixels (scaled with the size). With contact frames (`AnimDef::contact`)
+    /// only used for `trail`.
     pub spacing: f32,
-    /// Partikel beim Aufsetzen eines Fusses und bei der Landung. Fehlt = keine.
+    /// Particles when a foot lands and on landing. Missing = none.
     pub particles: Option<ParticleDef>,
 }
 
@@ -196,40 +196,40 @@ impl Default for FootprintDef {
 }
 
 impl FootprintDef {
-    /// Sprites, aus denen ein Abdruck gewaehlt wird (Varianten, sonst `sprite`).
+    /// Sprites from which a footprint is chosen (variants, otherwise `sprite`).
     pub fn sprites(&self) -> &[String] {
         if self.variants.is_empty() { std::slice::from_ref(&self.sprite) } else { &self.variants }
     }
 }
 
-/// Art der Partikel (bestimmt Flugbahn, Liegenbleiben, Leuchten).
+/// Particle kind (determines trajectory, lingering, glow).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum ParticleKind {
-    /// Wassertropfen: spritzen hoch, fallen schnell, kurz liegen.
+    /// Water drops: splash up, fall fast, linger briefly.
     #[default]
     Drop,
-    /// Matsch: schwerer, flacher, bleibt laenger liegen.
+    /// Mud: heavier, flatter, lingers longer.
     Mud,
-    /// Staub: leicht, treibt nach hinten, verblasst in der Luft.
+    /// Dust: light, drifts backwards, fades in the air.
     Dust,
-    /// Sand: kleine Koerner, fallen und liegen kurz.
+    /// Sand: small grains, fall and linger briefly.
     Sand,
-    /// Schleimtropfen: zaeh, bleiben am laengsten liegen.
+    /// Slime drops: viscous, linger the longest.
     Slime,
-    /// Funken: leuchten, kaum Schwerkraft, verloeschen ohne Liegenbleiben.
+    /// Sparks: glow, almost no gravity, go out without lingering.
     Spark,
-    /// Kruemel: kleine Brocken, liegen kurz.
+    /// Crumbs: small chunks, linger briefly.
     Crumb,
 }
 
-/// Partikel einer Fussspur. Farben als "#rrggbb" oder "#rrggbbaa".
+/// Particles of a footprint trail. Colors as "#rrggbb" or "#rrggbbaa".
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct ParticleDef {
     pub kind: ParticleKind,
     pub colors: Vec<String>,
-    /// Partikel pro Schritt (Gehen etwa so viele, Rennen etwas mehr, Landung dreimal so viele).
+    /// Particles per step (walking about this many, running a bit more, landing three times as many).
     pub count: u32,
 }
 
@@ -239,7 +239,7 @@ impl Default for ParticleDef {
     }
 }
 
-/// "#rrggbb" oder "#rrggbbaa" nach [r, g, b, a].
+/// "#rrggbb" or "#rrggbbaa" to [r, g, b, a].
 pub fn parse_color(s: &str) -> Option<[u8; 4]> {
     let h = s.strip_prefix('#')?;
     if !(h.len() == 6 || h.len() == 8) || !h.is_ascii() {
@@ -249,25 +249,25 @@ pub fn parse_color(s: &str) -> Option<[u8; 4]> {
     Some([b(0)?, b(2)?, b(4)?, if h.len() == 8 { b(6)? } else { 255 }])
 }
 
-/// Nach dem urspruenglichen Layout angehaengte Animationen und ihr Ersatz, falls eine
-/// Tier-Definition sie nicht nennt (alte Mods haben die Zeile nicht im Sheet).
+/// Animations appended after the original layout and their fallback, if a
+/// pet definition doesn't name them (old mods don't have the row in the sheet).
 pub const LATE_ANIMS: &[(&str, &str)] = &[("watch", "sit")];
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct AnimalDef {
     pub id: String,
-    /// Leer = "animal.<id>"
+    /// Empty = "animal.<id>"
     pub name_key: String,
     pub sheet: String,
     pub frame_size: u32,
-    /// Faktor auf die Laufgeschwindigkeit.
+    /// Factor on the walking speed.
     pub speed: f32,
     pub default_anchors: Anchors,
     pub anims: BTreeMap<String, AnimDef>,
-    /// Ereignis ("happy", "angry", ...) -> Sounddateien (eine wird zufaellig gewaehlt).
+    /// Event ("happy", "angry", ...) -> sound files (one is chosen at random).
     pub sounds: BTreeMap<String, Vec<String>>,
-    /// Fussspur. Fehlt = generische `items/footprint.png`.
+    /// Footprint trail. Missing = generic `items/footprint.png`.
     pub footprint: FootprintDef,
     #[serde(skip)]
     pub base_dir: Option<PathBuf>,
@@ -291,12 +291,12 @@ impl Default for AnimalDef {
 }
 
 impl AnimalDef {
-    /// Animation nach Name, Fallback "idle".
+    /// Animation by name, fallback "idle".
     pub fn anim(&self, name: &str) -> Option<&AnimDef> {
         self.anims.get(name).or_else(|| self.anims.get("idle"))
     }
 
-    /// Ankerpunkt fuer Slot in Animation/Frame.
+    /// Anchor point for a slot in an animation/frame.
     pub fn anchor(&self, anim: &str, frame: u32, slot: Slot) -> Option<[i8; 2]> {
         let a = self.anim(anim)?;
         a.anchors
@@ -305,13 +305,13 @@ impl AnimalDef {
             .or_else(|| self.default_anchors.get(slot))
     }
 
-    /// Ansicht einer Animation (Fallback wie `anim`).
+    /// View of an animation (fallback like `anim`).
     pub fn view(&self, anim: &str) -> View {
         self.anim(anim).map(|a| a.view).unwrap_or_default()
     }
 
-    /// Zahlen aus Mod-Dateien in sichere Grenzen bringen (keine Division durch 0, keine riesigen
-    /// Schleifen/Allokationen, kein NaN). Wird nach jedem Laden aufgerufen.
+    /// Clamp numbers from mod files to safe limits (no division by 0, no huge
+    /// loops/allocations, no NaN). Called after every load.
     fn sanitize(&mut self) {
         let fin = |v: f32, d: f32, lo: f32, hi: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.frame_size = self.frame_size.clamp(1, MAX_FRAME_SIZE);
@@ -343,8 +343,8 @@ impl AnimalDef {
         if self.name_key.is_empty() {
             self.name_key = format!("animal.{}", self.id);
         }
-        // Spaeter angehaengte Animationen: fehlen sie, nimmt ein altes Sheet (ohne diese Zeile)
-        // die Ersatz-Animation statt einer leeren Zeile.
+        // Later-appended animations: if missing, an old sheet (without this row) uses
+        // the fallback animation instead of an empty row.
         for &(name, substitute) in LATE_ANIMS {
             if !self.anims.contains_key(name)
                 && let Some(a) = self.anims.get(substitute).cloned()
@@ -369,7 +369,7 @@ impl AnimalDef {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum ItemKind {
-    /// Skin/Accessoire (Hut, Brille ...). Nur ueber Geschenke.
+    /// Skin/accessory (hat, glasses ...). Gifts only.
     #[default]
     Accessory,
     Food,
@@ -377,14 +377,14 @@ pub enum ItemKind {
     Decor,
 }
 
-/// Accessoire-Variante fuer eine Ansicht. `sprite` leer = in dieser Ansicht unsichtbar
-/// (z. B. Brille von hinten).
+/// Accessory variant for a view. Empty `sprite` = invisible in this view
+/// (e.g. glasses from behind).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct ViewSprite {
     pub sprite: String,
     pub pivot: [i8; 2],
-    /// Hinter das Tier zeichnen (z. B. Umhang von der Seite).
+    /// Draw behind the pet (e.g. cape from the side).
     pub behind: bool,
 }
 
@@ -393,23 +393,23 @@ pub struct ViewSprite {
 pub struct ItemDef {
     pub id: String,
     pub kind: ItemKind,
-    /// Pflicht bei Accessoires.
+    /// Required for accessories.
     pub slot: Option<Slot>,
     pub rarity: Rarity,
     pub sprite: String,
-    /// Punkt im Item-Sprite, der auf den Anker des Tiers gelegt wird.
+    /// Point in the item sprite that is placed on the pet's anchor.
     pub pivot: [i8; 2],
-    /// Frontal hinter das Tier zeichnen (z. B. Aura).
+    /// Draw behind the pet in the front view (e.g. aura).
     pub behind: bool,
-    /// Seitenansicht (nach rechts). Fehlt = frontales Sprite.
+    /// Side view (facing right). Missing = front sprite.
     pub side: Option<ViewSprite>,
-    /// Rueckansicht. Fehlt = frontales Sprite.
+    /// Back view. Missing = front sprite.
     pub back: Option<ViewSprite>,
-    /// Shop-Preis. Accessoires haben nie einen Preis.
+    /// Shop price. Accessories never have a price.
     pub price: Option<u32>,
-    /// In Geschenken ziehbar. Default: nur Accessoires.
+    /// Can be drawn from gifts. Default: accessories only.
     pub gift: Option<bool>,
-    /// Leer = "item.<id>"
+    /// Empty = "item.<id>"
     pub name_key: String,
     #[serde(skip)]
     pub base_dir: Option<PathBuf>,
@@ -424,8 +424,8 @@ impl ItemDef {
         self.kind != ItemKind::Accessory && self.price.is_some()
     }
 
-    /// Sprite fuer eine Ansicht: (Pfad, Pivot, hinter dem Tier). `None` = in dieser Ansicht
-    /// unsichtbar. Fehlt die Variante, gilt das frontale Sprite.
+    /// Sprite for a view: (path, pivot, behind the pet). `None` = invisible in this
+    /// view. If the variant is missing, the front sprite applies.
     pub fn view_sprite(&self, view: View) -> Option<(&str, [i8; 2], bool)> {
         let v = match view {
             View::Front => None,
@@ -457,7 +457,7 @@ struct ModFile {
     achievement: Vec<AchievementDef>,
 }
 
-/// Alles, was Tiere/Items/Achievements beschreibt.
+/// Everything that describes pets/items/achievements.
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
     pub animals: Vec<AnimalDef>,
@@ -467,14 +467,14 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn builtin() -> Catalog {
-        let f: ModFile = toml::from_str(BUILTIN).expect("builtin.toml ist kaputt");
+        let f: ModFile = toml::from_str(BUILTIN).expect("builtin.toml is broken");
         let mut c = Catalog::default();
         c.merge(f, None);
         c
     }
 
-    /// Standard + alle Mods aus `mods_dir` (Unterordner mit mod.toml, alphabetisch).
-    /// Kaputte Mods werden uebersprungen und als Warnung gemeldet.
+    /// Default + all mods from `mods_dir` (subfolders with mod.toml, alphabetical).
+    /// Broken mods are skipped and reported as a warning.
     pub fn load(mods_dir: Option<&Path>) -> (Catalog, Vec<String>) {
         let mut c = Catalog::builtin();
         let mut warnings = Vec::new();
@@ -487,7 +487,7 @@ impl Catalog {
         (c, warnings)
     }
 
-    /// Mod aus TOML-Text einmischen (fuer Tests und eingebettete Mods).
+    /// Merge a mod from TOML text (for tests and embedded mods).
     pub fn merge_str(&mut self, s: &str, base_dir: Option<&Path>) -> Result<Vec<String>, Error> {
         let f: ModFile = toml::from_str(s).map_err(|e| Error::Parse(e.to_string()))?;
         Ok(self.merge(f, base_dir))
@@ -497,7 +497,7 @@ impl Catalog {
         let mut warn = Vec::new();
         for mut a in f.animal {
             if a.id.is_empty() {
-                warn.push("Tier ohne id ignoriert".into());
+                warn.push("Pet without id ignored".into());
                 continue;
             }
             a.base_dir = base.map(Path::to_path_buf);
@@ -506,15 +506,15 @@ impl Catalog {
         }
         for mut it in f.item {
             if it.id.is_empty() {
-                warn.push("Item ohne id ignoriert".into());
+                warn.push("Item without id ignored".into());
                 continue;
             }
             if it.kind == ItemKind::Accessory {
                 if it.slot.is_none() {
-                    warn.push(format!("Accessoire {} ohne slot ignoriert", it.id));
+                    warn.push(format!("Accessory {} without slot ignored", it.id));
                     continue;
                 }
-                // Skins gibt es nur ueber Geschenke.
+                // Skins are only available via gifts.
                 it.price = None;
             }
             if it.name_key.is_empty() {
@@ -552,7 +552,7 @@ fn upsert<T>(v: &mut Vec<T>, x: T, id: impl Fn(&T) -> &String) {
     }
 }
 
-/// Unterordner eines Mod-Ordners, alphabetisch (deterministische Reihenfolge).
+/// Subfolders of a mods folder, alphabetical (deterministic order).
 pub(crate) fn mod_dirs(mods_dir: Option<&Path>) -> Vec<PathBuf> {
     let Some(dir) = mods_dir else { return Vec::new() };
     let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
@@ -569,11 +569,11 @@ mod tests {
     fn builtin_has_all_animals() {
         let c = Catalog::builtin();
         for id in ["alien", "duck", "crab", "claude", "cat", "frog", "penguin", "slime"] {
-            let a = c.animal(id).unwrap_or_else(|| panic!("{id} fehlt"));
+            let a = c.animal(id).unwrap_or_else(|| panic!("{id} missing"));
             for &(name, ..) in STANDARD_ANIMS {
-                assert!(a.anims.contains_key(name), "{id} ohne {name}");
+                assert!(a.anims.contains_key(name), "{id} lacks {name}");
             }
-            assert!(a.default_anchors.head.is_some(), "{id} ohne Kopf-Anker");
+            assert!(a.default_anchors.head.is_some(), "{id} lacks head anchor");
         }
         assert_eq!(c.animals.len(), 8);
     }
@@ -590,7 +590,7 @@ mod tests {
         }
         assert!(c.shop().any(|i| i.id == "snowglobe"));
         for r in Rarity::ALL {
-            assert!(c.items.iter().any(|i| i.in_gifts() && i.rarity == r), "keine Geschenke mit {r:?}");
+            assert!(c.items.iter().any(|i| i.in_gifts() && i.rarity == r), "no gifts with {r:?}");
         }
     }
 
@@ -644,7 +644,7 @@ id = "noslot"
         let c = Catalog::builtin();
         for a in &c.animals {
             assert_eq!(a.view("idle"), View::Front, "{}", a.id);
-            // Krabbe laeuft frontal seitwaerts (User-Entscheidung)
+            // The crab walks sideways in front view (user decision)
             let want = if a.id == "crab" { View::Front } else { View::Side };
             for side in ["walk", "run", "fall", "climb", "ceiling", "carry"] {
                 assert_eq!(a.view(side), want, "{} {side}", a.id);
@@ -654,9 +654,9 @@ id = "noslot"
             assert_eq!(w.row, 16);
             assert_eq!(w.anchors.len() as u32, w.frames);
             assert!(!a.footprint.sprite.is_empty());
-            // Fussspuren: mind. 3 Varianten, Partikel, Kontakt-Frames fuer walk/run
+            // Footprints: at least 3 variants, particles, contact frames for walk/run
             assert!(a.footprint.variants.len() >= 3, "{}", a.id);
-            let p = a.footprint.particles.as_ref().unwrap_or_else(|| panic!("{} ohne Partikel", a.id));
+            let p = a.footprint.particles.as_ref().unwrap_or_else(|| panic!("{} lacks particles", a.id));
             assert!(p.count > 0 && !p.colors.is_empty() && p.colors.iter().all(|c| parse_color(c).is_some()), "{}", a.id);
             for m in ["walk", "run"] {
                 let an = &a.anims[m];
@@ -672,7 +672,7 @@ id = "noslot"
     fn accessory_views() {
         let c = Catalog::builtin();
         for it in c.items.iter().filter(|i| i.kind == ItemKind::Accessory) {
-            assert!(it.side.is_some() && it.back.is_some(), "{} ohne side/back", it.id);
+            assert!(it.side.is_some() && it.back.is_some(), "{} lacks side/back", it.id);
             assert!(it.view_sprite(View::Front).is_some());
         }
         let g = c.item("nerd_glasses").unwrap();
@@ -705,7 +705,7 @@ pivot = [4, 7]
         )
         .unwrap();
         let a = c.animal("old").unwrap();
-        // alte Sheets haben keine watch-Zeile: Ersatz = sit
+        // old sheets have no watch row: fallback = sit
         assert_eq!(a.anims["watch"], a.anims["sit"]);
         assert_eq!(a.view("walk"), View::Front);
         assert_eq!(a.footprint, FootprintDef::default());

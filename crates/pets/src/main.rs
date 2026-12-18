@@ -1,9 +1,9 @@
-//! Tierprozess `companions.exe`.
+//! Pet process `companions.exe`.
 //!
-//! Ein Win32-Layered-Window pro Tier, gezeichnet per UpdateLayeredWindow aus einer
-//! DIB-Section (premultiplied BGRA). Kein GPU-Kontext, kein Framework, ein Thread.
-//! Schleife: MsgWaitForMultipleObjectsEx auf Fensternachrichten und die
-//! Datei-Aenderungsmeldung des Config-Ordners (kein Polling). Logik in `app`.
+//! One Win32 layered window per pet, drawn with UpdateLayeredWindow from a
+//! DIB section (premultiplied BGRA). No GPU context, no framework, one thread.
+//! Loop: MsgWaitForMultipleObjectsEx on window messages and the
+//! file change notification of the config folder (no polling). Logic in `app`.
 #![windows_subsystem = "windows"]
 
 mod app;
@@ -35,7 +35,7 @@ thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 }
 
-/// Zugriff auf den Zustand. `None` bei Reentranz (z. B. Nachrichten waehrend DestroyWindow).
+/// Access to the state. `None` on reentrancy (e.g. messages during DestroyWindow).
 fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
     APP.with(|a| a.try_borrow_mut().ok().and_then(|mut g| g.as_mut().map(f)))
 }
@@ -44,7 +44,7 @@ fn quit() {
     unsafe { PostQuitMessage(0) };
 }
 
-/// Menue zeigen: bauen im Borrow, TrackPopupMenu (modal) ohne Borrow, Befehl wieder im Borrow.
+/// Show menu: build inside the borrow, TrackPopupMenu (modal) without the borrow, command inside the borrow again.
 fn show_menu(owner: HWND, req: MenuReq) {
     let Some(menu) = with_app(|a| a.build_menu(&req)) else { return };
     let (x, y) = match req {
@@ -76,7 +76,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     if hwnd == main {
         return main_proc(hwnd, msg, wp, lp).unwrap_or_else(def);
     }
-    // Tierfenster
+    // Pet windows
     if let Some(Some(i)) = with_app(|a| a.pet_by_hwnd(hwnd)) {
         match msg {
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP | WM_MOUSEMOVE | WM_CAPTURECHANGED | WM_RBUTTONUP => {
@@ -91,7 +91,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             _ => return def(),
         }
     }
-    // Deko/Spielzeug
+    // Decor/toys
     if let Some(Some(i)) = with_app(|a| a.deco_by_hwnd(hwnd)) {
         match msg {
             WM_LBUTTONDOWN | WM_MOUSEMOVE | WM_LBUTTONUP | WM_CAPTURECHANGED => {
@@ -106,11 +106,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             _ => return def(),
         }
     }
-    // Popups (Sprechblase, Notiz, Meme, Geschenk)
+    // Popups (speech bubble, note, meme, gift)
     if let Some(Some(i)) = with_app(|a| a.popup_by_hwnd(hwnd)) {
         match msg {
             WM_NCHITTEST => {
-                // Notizen/Memes per Titelleisten-Trick verschiebbar
+                // Notes/memes movable via title bar trick
                 if with_app(|a| a.popup_is_draggable(i)) == Some(true) {
                     return HTCAPTION as LRESULT;
                 }
@@ -227,13 +227,13 @@ fn main() {
             ..std::mem::zeroed()
         };
         RegisterClassExW(&wc);
-        // Unsichtbares Top-Level-Fenster (kein HWND_MESSAGE, damit Broadcasts wie
-        // WM_DISPLAYCHANGE und TaskbarCreated ankommen) fuer Timer und Tray.
+        // Invisible top-level window (no HWND_MESSAGE, so broadcasts like
+        // WM_DISPLAYCHANGE and TaskbarCreated arrive) for timers and tray.
         let main = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), wide("Desktop Companions").as_ptr(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), hinst, null());
         let app = App::new(main, class);
         APP.with(|a| *a.borrow_mut() = Some(app));
 
-        // Config-Ordner beobachten (Einstellungen speichern -> neu laden)
+        // Watch the config folder (settings save -> reload)
         let dir = wide(&companion_core::paths::app_dir().to_string_lossy());
         let change = FindFirstChangeNotificationW(dir.as_ptr(), 0, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME);
         let handles = [change];
@@ -244,7 +244,7 @@ fn main() {
             let r = MsgWaitForMultipleObjectsEx(n, handles.as_ptr(), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             if n == 1 && r == WAIT_OBJECT_0 {
                 FindNextChangeNotification(change);
-                // Entprellen: Speichern = tmp schreiben + umbenennen = mehrere Events
+                // Debounce: saving = write tmp + rename = several events
                 SetTimer(main, app::T_RELOAD, 150, None);
             }
             while PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
@@ -254,7 +254,7 @@ fn main() {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
-            // WinEvent-Hooks setzen nur ein Flag; hier auswerten (Fenster bewegt, Vordergrund ...)
+            // WinEvent hooks only set a flag; evaluate here (window moved, foreground ...)
             with_app(|a| a.check_surfaces());
         }
         if n == 1 {

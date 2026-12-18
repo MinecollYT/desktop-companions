@@ -1,4 +1,4 @@
-//! Vollbild-Erkennung und Autostart.
+//! Fullscreen detection and autostart.
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, HWND};
@@ -17,21 +17,21 @@ use crate::monitors::{Monitor, rect};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Fullscreen {
-    /// Windows meldet Vollbild/Praesentation/"Nicht stoeren"-artigen Zustand (QUNS).
+    /// Windows reports a fullscreen/presentation/"do not disturb" like state (QUNS).
     pub system_busy: bool,
-    /// Monitor, den das Vordergrundfenster vollstaendig bedeckt (ohne Desktop/Shell).
+    /// Monitor completely covered by the foreground window (excluding desktop/shell).
     pub monitor: Option<MonitorId>,
 }
 
 impl Fullscreen {
-    /// Soll das Tier auf diesem Monitor verschwinden?
+    /// Should the pet disappear on this monitor?
     pub fn hides(&self, m: &Monitor) -> bool {
         self.monitor == Some(m.id) || (self.system_busy && self.monitor.is_none() && m.primary)
     }
 }
 
-/// Zwei Win32-Aufrufe plus ein Rechteck-Vergleich: billig genug fuer ein paar Mal pro Sekunde,
-/// besser aber nur nach FOREGROUND-/LOCATIONCHANGE-Events (siehe `SurfaceWatcher`).
+/// Two Win32 calls plus a rectangle comparison: cheap enough for a few times per second,
+/// but better only after FOREGROUND/LOCATIONCHANGE events (see `SurfaceWatcher`).
 pub fn fullscreen_state() -> Fullscreen {
     let system_busy = matches!(
         unsafe { SHQueryUserNotificationState() },
@@ -73,11 +73,11 @@ fn foreground_fullscreen_monitor() -> Option<MonitorId> {
 }
 
 // ---------------------------------------------------------------------------
-// Autostart ueber HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+// Autostart via HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 
-/// Pfad der laufenden Exe in Anfuehrungszeichen, passend fuer `set_autostart`.
+/// Path of the running exe in quotes, suitable for `set_autostart`.
 pub fn current_exe_command() -> Option<String> {
     std::env::current_exe()
         .ok()
@@ -100,7 +100,7 @@ pub fn set_autostart(name: &str, command: &str) -> windows::core::Result<()> {
     }
 }
 
-/// Entfernt den Eintrag. Kein Fehler, wenn er nicht existiert.
+/// Removes the entry. No error if it does not exist.
 pub fn remove_autostart(name: &str) -> windows::core::Result<()> {
     let name = HSTRING::from(name);
     let e = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &name) };
@@ -111,7 +111,7 @@ pub fn remove_autostart(name: &str) -> windows::core::Result<()> {
     }
 }
 
-/// Eingetragener Befehl oder `None`.
+/// Registered command or `None`.
 pub fn autostart_command(name: &str) -> Option<String> {
     let name = HSTRING::from(name);
     let mut buf = vec![0u16; 1024];

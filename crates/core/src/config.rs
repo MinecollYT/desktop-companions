@@ -1,5 +1,5 @@
-//! Benutzer-Config (TOML). Jedes Feld hat einen Default, fehlende Felder
-//! in der Datei sind kein Fehler.
+//! User config (TOML). Every field has a default; missing fields
+//! in the file are not an error.
 
 use crate::mods::Rarity;
 use crate::timers::{Alarm, Reminder};
@@ -10,12 +10,12 @@ use std::path::Path;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Config {
-    /// "de" oder "en"
+    /// "de" or "en"
     pub language: String,
-    /// Pixel-Faktor fuer die 32x32-Sprites.
+    /// Pixel factor for the 32x32 sprites.
     pub scale: f32,
     pub autostart: bool,
-    /// Esc so lange halten = Beenden. 0 = aus.
+    /// Hold Esc this long to quit. 0 = off.
     pub hold_esc_quit_secs: f32,
     pub hide_on_fullscreen: bool,
     pub multi_monitor: bool,
@@ -52,11 +52,11 @@ impl Default for UpdateCfg {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct PetConfig {
-    /// Tier-ID aus dem Katalog, z. B. "duck".
+    /// Pet ID from the catalog, e.g. "duck".
     pub animal: String,
-    /// Optionaler eigener Name.
+    /// Optional custom name.
     pub name: String,
-    /// Angelegte Accessoire-IDs (eins pro Slot).
+    /// Equipped accessory IDs (one per slot).
     pub accessories: Vec<String>,
 }
 
@@ -64,7 +64,7 @@ pub struct PetConfig {
 #[serde(default)]
 pub struct SoundCfg {
     pub animal_sounds: bool,
-    /// 0.0 bis 1.0
+    /// 0.0 to 1.0
     pub volume: f32,
     pub muted: bool,
 }
@@ -73,16 +73,16 @@ pub struct SoundCfg {
 #[serde(default)]
 pub struct MovementCfg {
     pub walk: bool,
-    /// Auf Fensterkanten und Taskleiste stehen/sitzen/schlafen.
+    /// Stand/sit/sleep on window edges and the taskbar.
     pub windows_and_taskbar: bool,
     pub climb: bool,
-    /// Wahrscheinlichkeit, an einer Kante hochzuklettern statt umzudrehen.
+    /// Probability of climbing up at an edge instead of turning around.
     pub climb_chance: f32,
     pub ceiling: bool,
     pub gravity: bool,
-    /// Laufgeschwindigkeit in Sprite-Pixeln pro Sekunde (wird mit scale multipliziert).
+    /// Walking speed in sprite pixels per second (multiplied by scale).
     pub walk_speed: f32,
-    /// Schwerkraft in Sprite-Pixeln pro Sekunde^2 (wird mit scale multipliziert).
+    /// Gravity in sprite pixels per second^2 (multiplied by scale).
     pub gravity_strength: f32,
 }
 
@@ -92,10 +92,10 @@ pub struct BehaviorCfg {
     pub react_typing: bool,
     pub sleep_when_idle: bool,
     pub sleep_after_secs: f32,
-    /// Eigenbeschaeftigung (spielen, sitzen, rumgucken).
+    /// Self-play (playing, sitting, looking around).
     pub self_play: bool,
     pub chase_cursor: bool,
-    /// Beleidigt sein, wenn man das Spielzeug wegnimmt.
+    /// Get offended when the toy is taken away.
     pub sulk_on_toy_taken: bool,
     pub interact_pets: bool,
 }
@@ -108,7 +108,7 @@ pub struct MouseCfg {
     pub drag_throw: bool,
     pub steal_cursor: bool,
     pub bite: bool,
-    /// So viele Klicks (Provokation) kurz hintereinander, dann beisst es.
+    /// This many clicks (provocation) in quick succession, then it bites.
     pub bite_after_pokes: u32,
     pub context_menu: bool,
 }
@@ -119,15 +119,15 @@ pub struct ChaosCfg {
     pub footprints: bool,
     pub footprint_fade_secs: f32,
     pub memes: bool,
-    /// Ordner mit Bildern fuer "Memes bringen". Leer = Standardordner der App.
+    /// Folder with images for "bring memes". Empty = the app's default folder.
     pub meme_folder: String,
     pub notes: bool,
     pub drag_windows: bool,
-    /// Mindestabstand zwischen zwei Streichen.
+    /// Minimum gap between two pranks.
     pub prank_cooldown_secs: f32,
 }
 
-/// Relative Haeufigkeiten der Eigenaktionen. 0 = nie.
+/// Relative frequencies of self-actions. 0 = never.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Weights {
@@ -137,7 +137,7 @@ pub struct Weights {
     pub play: u32,
     pub chase: u32,
     pub prank: u32,
-    /// Von hinten auf den Bildschirm schauen (nur auf Fensterkante/Taskleiste, Schalter self_play).
+    /// Watch the screen from behind (only on window edge/taskbar, switch self_play).
     pub watch: u32,
 }
 
@@ -145,8 +145,8 @@ pub struct Weights {
 #[serde(default)]
 pub struct FocusCfg {
     pub default_minutes: u32,
-    /// Laufender Focus Mode bis zu diesem Zeitpunkt (Unix-Sekunden). None = aus.
-    /// Gesetzt von den Einstellungen (START/STOP), der Tierprozess liest es per Datei-Watch.
+    /// Running Focus Mode until this time (Unix seconds). None = off.
+    /// Set by the settings app (START/STOP); the pet process reads it via a file watch.
     pub until_unix: Option<i64>,
 }
 
@@ -154,9 +154,9 @@ pub struct FocusCfg {
 #[serde(default)]
 pub struct GiftCfg {
     pub interval_minutes: f32,
-    /// Ziehungsgewichte pro Seltenheit.
+    /// Draw weights per rarity.
     pub weights: RarityTable,
-    /// Muenzen fuer ein doppeltes Item pro Seltenheit.
+    /// Coins for a duplicate item per rarity.
     pub duplicate_coins: RarityTable,
 }
 
@@ -305,7 +305,7 @@ impl Default for GiftCfg {
 }
 
 impl Config {
-    /// Fehlende Datei = Defaults. Kaputte Datei = Err (Aufrufer entscheidet).
+    /// Missing file = defaults. Broken file = Err (caller decides).
     pub fn load(path: &Path) -> Result<Config, Error> {
         let mut c: Config = load_toml(path)?;
         c.sanitize();
@@ -326,9 +326,9 @@ impl Config {
         toml::to_string_pretty(self).unwrap_or_default()
     }
 
-    /// Werte in sinnvolle Grenzen bringen.
+    /// Clamp values to sensible limits.
     pub fn sanitize(&mut self) {
-        // pet limit (user decision, see SPEC "Stresstest")
+        // pet limit (user decision, see docs/benchmarks.md)
         self.pets.truncate(MAX_PETS);
         let fin = |v: f32, d: f32| if v.is_finite() { v } else { d };
         self.scale = fin(self.scale, 2.0).clamp(0.5, 8.0);
@@ -348,7 +348,7 @@ impl Config {
         }
     }
 
-    /// Lautstaerke, die tatsaechlich abgespielt werden soll.
+    /// Volume that should actually be played.
     pub fn effective_volume(&self) -> f32 {
         if self.sound.muted || !self.sound.animal_sounds { 0.0 } else { self.sound.volume }
     }
@@ -396,7 +396,7 @@ mod tests {
 
     #[test]
     fn focus_until_roundtrip_and_old_files() {
-        // alte Dateien ohne das Feld: None
+        // old files without the field: None
         let c = Config::from_toml("[focus]\ndefault_minutes = 30\n").unwrap();
         assert_eq!(c.focus.until_unix, None);
         assert!(!c.to_toml().contains("until_unix"));

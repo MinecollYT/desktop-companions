@@ -1,5 +1,5 @@
-//! Sammeln: Geschenk-Timer, Seltenheits-Ziehung, Inventar, Muenzen, Shop,
-//! Achievements. Alles lokal, Speicherstand als TOML.
+//! Collecting: gift timer, rarity roll, inventory, coins, shop,
+//! achievements. All local, save state as TOML.
 
 use crate::config::GiftCfg;
 use crate::mods::{Catalog, ItemDef, ItemKind, Rarity};
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// Zaehler fuer Achievements.
+/// Counters for achievements.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum StatKind {
@@ -46,11 +46,11 @@ impl Default for PlacedDecor {
 #[serde(default)]
 pub struct SaveState {
     pub coins: u64,
-    /// Item-ID -> Anzahl. Einzigartige Items (Accessoire, Spielzeug, Deko) haben 1.
+    /// Item ID -> count. Unique items (accessory, toy, decoration) have 1.
     pub owned: BTreeMap<String, u32>,
     pub stats: BTreeMap<StatKind, u64>,
     pub achievements: BTreeSet<String>,
-    /// Unix-Sekunden. 0 = Timer noch nicht gestartet.
+    /// Unix seconds. 0 = timer not started yet.
     pub next_gift_at: i64,
     pub decor: Vec<PlacedDecor>,
 }
@@ -60,7 +60,7 @@ pub struct GiftResult {
     pub item: String,
     pub rarity: Rarity,
     pub duplicate: bool,
-    /// Muenzen fuer Doppelte (sonst 0).
+    /// Coins for duplicates (otherwise 0).
     pub coins: u32,
 }
 
@@ -76,8 +76,8 @@ fn is_unique(kind: ItemKind) -> bool {
     kind != ItemKind::Food
 }
 
-/// Seltenheit ziehen, dann gleichverteilt ein Item dieser Seltenheit.
-/// Seltenheiten ohne Items im Pool fallen raus.
+/// Roll a rarity, then pick one item of that rarity uniformly.
+/// Rarities without items in the pool are dropped.
 pub fn draw_gift<'a>(catalog: &'a Catalog, weights: &[u32; 6], rng: &mut Rng) -> Option<&'a ItemDef> {
     let pool = |r: Rarity| catalog.items.iter().filter(move |i| i.in_gifts() && i.rarity == r);
     let w: Vec<u32> =
@@ -108,7 +108,7 @@ impl SaveState {
         *self.stats.entry(k).or_insert(0) += n;
     }
 
-    /// Startet den Timer beim ersten Aufruf.
+    /// Starts the timer on the first call.
     pub fn gift_ready(&mut self, now_unix: i64, cfg: &GiftCfg) -> bool {
         if self.next_gift_at == 0 {
             self.next_gift_at = now_unix + interval(cfg);
@@ -120,7 +120,7 @@ impl SaveState {
         (self.next_gift_at - now_unix).max(0)
     }
 
-    /// Oeffnet ein Geschenk, wenn faellig. Setzt den Timer neu.
+    /// Opens a gift when due. Resets the timer.
     pub fn open_gift(&mut self, catalog: &Catalog, cfg: &GiftCfg, rng: &mut Rng, now_unix: i64) -> Option<GiftResult> {
         if !self.gift_ready(now_unix, cfg) {
             return None;
@@ -137,7 +137,7 @@ impl SaveState {
         Some(res)
     }
 
-    /// Item gutschreiben; Doppelte einzigartiger Items werden zu Muenzen.
+    /// Credit an item; duplicates of unique items become coins.
     pub fn grant(&mut self, item: &ItemDef, cfg: &GiftCfg) -> GiftResult {
         let duplicate = is_unique(item.kind) && self.owns(&item.id);
         let coins = if duplicate {
@@ -169,7 +169,7 @@ impl SaveState {
         Ok(())
     }
 
-    /// Futter verbrauchen. false, wenn keins da ist.
+    /// Consume food. false if there is none.
     pub fn consume(&mut self, id: &str) -> bool {
         match self.owned.get_mut(id) {
             Some(n) if *n > 0 => {
@@ -183,7 +183,7 @@ impl SaveState {
         }
     }
 
-    /// Neu freigeschaltete Achievement-IDs.
+    /// Newly unlocked achievement IDs.
     pub fn check_achievements(&mut self, catalog: &Catalog) -> Vec<String> {
         let mut new = Vec::new();
         for a in &catalog.achievements {
@@ -255,13 +255,13 @@ mod tests {
         cfg.weights = RarityTable { legendary: 1, ..Default::default() };
         let mut s = SaveState::default();
         let mut rng = Rng::new(1);
-        assert!(s.open_gift(&c, &cfg, &mut rng, 1000).is_none()); // startet Timer
+        assert!(s.open_gift(&c, &cfg, &mut rng, 1000).is_none()); // starts timer
         assert_eq!(s.secs_until_gift(1000), 600);
         assert!(s.open_gift(&c, &cfg, &mut rng, 1599).is_none());
         let g1 = s.open_gift(&c, &cfg, &mut rng, 1600).unwrap();
         assert_eq!(g1.rarity, Rarity::Legendary);
         assert!(!g1.duplicate);
-        // Legendary-Pool: crown + gold_chain, irgendwann Doppelte
+        // Legendary pool: crown + gold_chain, duplicates eventually
         let mut t = 1600;
         let mut dup = None;
         for _ in 0..50 {
@@ -272,7 +272,7 @@ mod tests {
                 break;
             }
         }
-        let dup = dup.expect("keine Doppelten gezogen");
+        let dup = dup.expect("no duplicates drawn");
         assert_eq!(dup.coins, cfg.duplicate_coins.legendary);
         assert!(s.coins >= cfg.duplicate_coins.legendary as u64);
         assert_eq!(s.stat(StatKind::LegendaryFound), s.stat(StatKind::GiftOpened));

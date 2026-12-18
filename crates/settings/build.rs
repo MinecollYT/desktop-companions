@@ -1,4 +1,4 @@
-//! App-Icon als Ressource 1 einbetten (gpui laedt das Fenster-Icon aus Ressource 1).
+//! Embed the app icon as resource 1 (gpui loads the window icon from resource 1).
 
 fn main() {
     let rc = "../../assets/icon/app.rc";

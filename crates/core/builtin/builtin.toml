@@ -1,12 +1,12 @@
-# Eingebauter Standard. Gleiches Format wie mods/<name>/mod.toml.
-# Pfade relativ zum Asset-Ordner der App.
-# Animationen ohne eigenen Eintrag kommen aus dem Standard-Layout (mods.rs STANDARD_ANIMS).
-# Anker: Pixel im 32x32-Frame, [x, y], Ursprung oben links.
+# Built-in default. Same format as mods/<name>/mod.toml.
+# Paths are relative to the app asset folder.
+# Animations without their own entry come from the default layout (mods.rs STANDARD_ANIMS).
+# Anchor: pixel in the 32x32 frame, [x, y], origin at the top left.
 
-# ---------- Tiere ----------
-# Erzeugt von tools/animals.py (nicht von Hand bearbeiten). Sheet: eine Zeile pro Animation,
-# Frames 32x32 nebeneinander. Gezeichnet mit Blick nach rechts, nach links spiegelt die App
-# (Anker dann x' = 31 - x, Item gespiegelt mit Pivot x' = Breite - 1 - x).
+# ---------- Pets ----------
+# Generated file (do not edit by hand). Sheet: one row per animation,
+# frames of 32x32 side by side. Drawn facing right; the app mirrors for facing left
+# (anchor then x' = 31 - x, item mirrored with pivot x' = width - 1 - x).
 
 [[animal]]
 id = "alien"
@@ -1808,7 +1808,7 @@ anchors = [
   { head = [16, 14], eyes = [16, 19], neck = [16, 24], body = [16, 27] },
 ]
 
-# ---------- Accessoires (nur ueber Geschenke) ----------
+# ---------- Accessories (gifts only) ----------
 
 [[item]]
 id = "cap"
@@ -1955,7 +1955,7 @@ behind = true
 side = { sprite = "accessories/rainbow_aura.png", pivot = [16, 20], behind = true }
 back = { sprite = "accessories/rainbow_aura.png", pivot = [16, 20], behind = true }
 
-# ---------- Futter (Shop) ----------
+# ---------- Food (shop) ----------
 
 [[item]]
 id = "bread"
@@ -1975,7 +1975,7 @@ kind = "food"
 sprite = "items/fish.png"
 price = 12
 
-# ---------- Spielzeug (Shop) ----------
+# ---------- Toys (shop) ----------
 
 [[item]]
 id = "ball"
@@ -1995,7 +1995,7 @@ kind = "toy"
 sprite = "items/rubber_duck.png"
 price = 30
 
-# ---------- Deko (Shop) ----------
+# ---------- Decor (shop) ----------
 
 [[item]]
 id = "snowglobe"

@@ -16,11 +16,11 @@ use crate::{MonitorId, Rect};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Monitor {
     pub id: MonitorId,
-    /// Gesamter Bildschirm.
+    /// Whole screen.
     pub bounds: Rect,
-    /// Ohne Taskleiste/AppBars.
+    /// Without taskbar/AppBars.
     pub work: Rect,
-    /// Effektive DPI (96 = 100 %).
+    /// Effective DPI (96 = 100 %).
     pub dpi: u32,
     pub primary: bool,
 }
@@ -35,13 +35,13 @@ pub(crate) fn rect(r: RECT) -> Rect {
     Rect::new(r.left, r.top, r.right, r.bottom)
 }
 
-/// Setzt Per-Monitor-V2. Muss vor dem ersten Fenster laufen. `false`, wenn schon gesetzt
-/// (z. B. per Manifest) oder nicht moeglich.
+/// Enables Per-Monitor-V2. Must run before the first window. `false` if already set
+/// (e.g. via manifest) or not possible.
 pub fn enable_per_monitor_dpi() -> bool {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).is_ok() }
 }
 
-/// Alle Monitore, primaerer zuerst.
+/// All monitors, primary first.
 pub fn monitors() -> Vec<Monitor> {
     unsafe extern "system" fn cb(h: HMONITOR, _: HDC, _: *mut RECT, lp: LPARAM) -> BOOL {
         let out = unsafe { &mut *(lp.0 as *mut Vec<Monitor>) };
@@ -70,9 +70,9 @@ pub fn monitors() -> Vec<Monitor> {
     v
 }
 
-/// `true`, wenn diese Fensternachricht bedeutet: Monitore/Arbeitsbereiche neu lesen.
-/// Im WndProc des Tierfensters aufrufen (WM_DISPLAYCHANGE, WM_DPICHANGED,
-/// WM_SETTINGCHANGE mit SPI_SETWORKAREA, z. B. Taskleiste verschoben).
+/// `true` if this window message means: re-read monitors/work areas.
+/// Call it in the WndProc of the pet window (WM_DISPLAYCHANGE, WM_DPICHANGED,
+/// WM_SETTINGCHANGE with SPI_SETWORKAREA, e.g. taskbar moved).
 pub fn is_display_change(msg: u32, wparam: usize) -> bool {
     msg == WM_DISPLAYCHANGE
         || msg == WM_DPICHANGED

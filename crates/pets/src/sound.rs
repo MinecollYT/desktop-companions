@@ -1,15 +1,15 @@
-//! Tiergeraeusche ueber PlaySound aus dem Speicher (winmm, kein Audio-Framework).
-//! Lautstaerke: PCM-Samples (16 Bit) werden beim Abspielen skaliert.
+//! Pet sounds via PlaySound from memory (winmm, no audio framework).
+//! Volume: PCM samples (16 bit) are scaled on playback.
 
 use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 
 #[derive(Default)]
 pub struct Player {
-    /// Muss leben, solange PlaySound asynchron daraus liest.
+    /// Must stay alive while PlaySound reads from it asynchronously.
     buf: Vec<u8>,
 }
 
-/// Datenbereich (Offset, Laenge) und Bits pro Sample eines RIFF/WAVE.
+/// Data range (offset, length) and bits per sample of a RIFF/WAVE.
 fn wav_data(wav: &[u8]) -> Option<(usize, usize, u16)> {
     if wav.len() < 12 || &wav[..4] != b"RIFF" || &wav[8..12] != b"WAVE" {
         return None;
@@ -30,7 +30,7 @@ fn wav_data(wav: &[u8]) -> Option<(usize, usize, u16)> {
     None
 }
 
-/// Kopie mit skalierter Lautstaerke (nur 16-Bit-PCM, sonst unveraendert).
+/// Copy with scaled volume (16-bit PCM only, otherwise unchanged).
 pub fn with_volume(wav: &[u8], vol: f32) -> Vec<u8> {
     let mut out = wav.to_vec();
     if let Some((off, len, 16)) = wav_data(wav) {

@@ -2,7 +2,7 @@
 name = "desktop"
 version = "0.1.0"
 edition = "2024"
-description = "Win32-Umgebung fuer die Desktop-Tiere: Monitore, begehbare Flaechen, Fenster, Vollbild, Inaktivitaet, Autostart"
+description = "Win32 environment for the desktop pets: monitors, walkable surfaces, windows, fullscreen, inactivity, autostart"
 publish = false
 license-file.workspace = true
 

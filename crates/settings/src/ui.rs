@@ -1,4 +1,4 @@
-//! Fenster-Inhalt: Navigation, Reiter, 8-bit-Bausteine (Kasten, AN/AUS, Stufen, Knopf).
+//! Window content: navigation, tabs, 8-bit building blocks (box, ON/OFF, steps, button).
 
 use crate::data::{self, Store};
 use crate::images::{Sprite, Sprites};
@@ -14,11 +14,11 @@ actions!(companions_settings, [FocusNext, FocusPrev]);
 
 pub const WIN_W: f32 = 900.0;
 pub const WIN_H: f32 = 640.0;
-/// Inhaltsbreite rechts: Fenster - Rahmen - Navigation - Abstaende
+/// Content width on the right: window - frame - navigation - gaps
 const MAIN_W: f32 = WIN_W - 8.0 - 204.0 - 18.0 - 24.0;
 const HALF_W: f32 = (MAIN_W - 20.0) / 2.0;
 
-// Farben aus Prototyp 04
+// Colors of the retro 8-bit style
 const BG: u32 = 0x1d2142;
 const PANEL: u32 = 0x2b3163;
 const PANEL2: u32 = 0x3a4280;
@@ -33,7 +33,7 @@ const SEL: u32 = 0x2d2a3e;
 const BLACK: u32 = 0x000000;
 
 const PIX: &str = "Pixelify Sans";
-// Silkscreen nur ab 16 px (ganzzahliges Raster): darunter ist "C" kaum von "O" zu unterscheiden.
+// Silkscreen only from 16 px up (integer grid): below that "C" is hard to tell from "O".
 const SILK: &str = "Silkscreen";
 
 fn c(hex: u32) -> Rgba {
@@ -76,7 +76,7 @@ const TABS: [(Tab, &str); 7] = [
     (Tab::Achievements, "ui.tab.achievements"),
 ];
 
-/// Textfeld, das gerade bearbeitet wird.
+/// Text field currently being edited.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Field {
     AlarmTime(usize),
@@ -96,9 +96,9 @@ pub struct SettingsView {
     edit: Option<(Field, String)>,
     wardrobe_pet: usize,
     scroll: ScrollHandle,
-    /// Sekundentakt fuer die Fokus-Restzeit laeuft (nur solange Fokus-Reiter offen und Timer aktiv).
+    /// Whether the one-second tick for the remaining focus time is running (only while the focus tab is open and a timer is active).
     ticking: bool,
-    /// Scroll-Werte der letzten Darstellung (Hoehe, Max, Offset), fuer die eigene Scrollleiste.
+    /// Scroll values of the last render (height, max, offset), for the custom scrollbar.
     last_scroll: (f32, f32, f32),
     /// Result of "Check now" (one line of `companions-update.exe`), `None` = not asked.
     upd: Option<SharedString>,
@@ -143,9 +143,9 @@ impl SettingsView {
         self.store.i18n.fmt(key, args).into()
     }
 
-    // ---------- Bausteine ----------
+    // ---------- Building blocks ----------
 
-    /// Fokussierbares, per Klick/Enter/Leertaste ausloesbares Element mit sichtbarem Fokus.
+    /// Focusable element, triggered by click/Enter/Space, with a visible focus state.
     fn button(
         &self,
         id: impl Into<ElementId>,
@@ -166,7 +166,7 @@ impl SettingsView {
             }))
     }
 
-    /// Korallenfarbener Knopf mit hartem Schatten.
+    /// Coral-colored button with a hard shadow.
     fn pbtn(
         &self,
         id: impl Into<ElementId>,
@@ -205,7 +205,7 @@ impl SettingsView {
             .child(text.into())
     }
 
-    /// AN/AUS-Kasten.
+    /// ON/OFF box.
     fn switch_box(
         &self,
         id: impl Into<ElementId>,
@@ -233,7 +233,7 @@ impl SettingsView {
             .child(txt)
     }
 
-    /// Zeile: Text + AN/AUS fuer einen Config-Schalter.
+    /// Row: text + ON/OFF for a config switch.
     fn toggle(&mut self, id: &'static str, key: &str, flag: Flag, cx: &mut Context<Self>) -> Div {
         let on = *flag(&mut self.store.cfg);
         let label = self.t(key);
@@ -243,7 +243,7 @@ impl SettingsView {
                 *b = !*b;
             })
         };
-        // Text ist wie ein <label> mit anklickbar (nicht extra fokussierbar, der Kasten ist es)
+        // The text is clickable like a <label> (not separately focusable, the box is)
         let text = div()
             .id(SharedString::from(format!("{id}-label")))
             .flex_1()
@@ -261,10 +261,10 @@ impl SettingsView {
         div().flex().items_center().gap(px(10.)).py(px(4.))
     }
 
-    /// Kasten mit Titel auf der Kante.
+    /// Box with a title on its edge.
     fn panel(&self, title: SharedString) -> Div {
-        // Obere Kante als eigenes Kind: gpui malt den Rahmen ueber die Kinder, der Titel
-        // auf der Kante waere sonst durchgestrichen.
+        // Top edge as its own child: gpui paints the border over the children, so the title
+        // on the edge would otherwise be struck through.
         div()
             .relative()
             .mt(px(16.))
@@ -306,7 +306,7 @@ impl SettingsView {
             .child(text)
     }
 
-    /// Stufenknoepfe (z. B. Groesse 1x bis 6x).
+    /// Step buttons (e.g. size 1x to 6x).
     fn step_btn(
         &self,
         id: impl Into<ElementId>,
@@ -335,7 +335,7 @@ impl SettingsView {
         img(s.img.clone()).w(s.w).h(s.h).flex_none().into_any_element()
     }
 
-    /// Ersatzbild, solange es fuer ein Item noch keine Grafik gibt.
+    /// Placeholder image while an item has no graphic yet.
     fn placeholder(&self, name: &str, size: f32) -> AnyElement {
         let letters: String = name.chars().take(2).collect::<String>().to_uppercase();
         div()
@@ -360,7 +360,7 @@ impl SettingsView {
         }
     }
 
-    /// Einmal pro Sekunde neu zeichnen, solange der Fokus-Timer laeuft und sichtbar ist.
+    /// Redraw once per second while the focus timer is running and visible.
     fn tick(&mut self, cx: &mut Context<Self>) {
         if self.ticking {
             return;
@@ -377,7 +377,7 @@ impl SettingsView {
         .detach();
     }
 
-    // ---------- Textfelder ----------
+    // ---------- Text fields ----------
 
     fn start_edit(&mut self, f: Field, initial: String, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_edit();
@@ -440,7 +440,7 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// Textfeld: Anzeige als Knopf, nach Klick/Enter editierbar.
+    /// Text field: shown as a button, editable after click/Enter.
     fn field(&self, f: Field, value: String, aria: SharedString, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let base = |d: Stateful<Div>| {
             d.w(px(width))
@@ -482,7 +482,7 @@ impl SettingsView {
             .into_any_element()
     }
 
-    // ---------- Fenster ----------
+    // ---------- Window ----------
 
     fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let icon = self.sprites.animals_small.get("alien").cloned();
@@ -605,7 +605,7 @@ impl SettingsView {
         nav.child(row)
     }
 
-    // ---------- Reiter ----------
+    // ---------- Tabs ----------
 
     fn tab_pets(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut grid = div().flex().flex_wrap().gap(px(10.));
@@ -772,7 +772,7 @@ impl SettingsView {
                 if owned {
                     let id2 = id.clone();
                     let aria: SharedString = format!("{iname}, {rname}").into();
-                    // eins pro Slot: andere Accessoires desselben Slots ablegen
+                    // one per slot: take off other accessories of the same slot
                     let same_slot: Vec<String> = self
                         .store
                         .catalog
@@ -829,7 +829,7 @@ impl SettingsView {
             );
         }
 
-        // Shop: Futter, Spielzeug, Deko
+        // Shop: food, toys, decor
         let coins = self.store.save.coins;
         let mut shop = self.panel(self.t("shop.title"));
         for (kind, key) in [(ItemKind::Food, "ui.wardrobe.food"), (ItemKind::Toy, "ui.wardrobe.toy"), (ItemKind::Decor, "ui.wardrobe.decor")] {
@@ -958,7 +958,7 @@ impl SettingsView {
         .detach();
     }
 
-    /// Eigene Sprueche liegen als Mod-Sprachdatei im Mod-Ordner (core liest sie ein).
+    /// Custom sayings live as a mod language file in the mod folder (core reads them).
     fn open_notes(&mut self, cx: &mut Context<Self>) {
         let lang = if self.store.cfg.language == "de" { "de" } else { "en" };
         let file = self.store.paths.mods.join("eigene_texte").join("lang").join(format!("{lang}.toml"));
@@ -985,7 +985,7 @@ impl SettingsView {
                 .role(Role::Label)
                 .aria_label(aria)
                 .flex_1()
-                .text_size(px(44.)) // 44 px = 4 px je Font-Pixel, scharf
+                .text_size(px(44.)) // 44 px = 4 px per font pixel, sharp
                 .text_color(c(if left.is_some() { GREEN } else { YELLOW }))
                 .child(clock),
         );
@@ -1241,7 +1241,7 @@ impl SettingsView {
     }
 }
 
-/// Wie viele Tiere einer Art: auffuellen oder von hinten entfernen (Accessoires bleiben).
+/// How many pets of a kind: fill up or remove from the end (accessories stay).
 /// At most `MAX_PETS` in total.
 fn set_count(c: &mut Config, id: &str, n: usize) {
     let have = c.pets.iter().filter(|p| p.animal == id).count();
@@ -1264,8 +1264,8 @@ fn set_count(c: &mut Config, id: &str, n: usize) {
     }
 }
 
-/// Kaesten ohne einheitliche Reihen: zwei Spalten, jeder Kasten kommt in die gerade kuerzere
-/// Spalte (Hoehe geschaetzt ueber die Zeilenzahl). Das Fenster hat eine feste Breite.
+/// Boxes without uniform rows: two columns, each box goes into the currently shorter
+/// column (height estimated from the row count). The window has a fixed width.
 fn masonry(boxes: Vec<(Div, usize)>) -> Div {
     let mut cols = [div().flex().flex_col().w(px(HALF_W)), div().flex().flex_col().w(px(HALF_W))];
     let mut h = [0usize; 2];
@@ -1279,7 +1279,7 @@ fn masonry(boxes: Vec<(Div, usize)>) -> Div {
     div().flex().gap(px(20.)).items_start().child(a).child(b)
 }
 
-/// Pixel-Pfeil vor dem gewaehlten Reiter.
+/// Pixel arrow in front of the selected tab.
 fn arrow(show: bool) -> Div {
     let mut d = div().w(px(8.)).flex().flex_col().justify_center();
     for w in [2.0, 4.0, 6.0, 8.0, 6.0, 4.0, 2.0] {
@@ -1288,7 +1288,7 @@ fn arrow(show: bool) -> Div {
     d
 }
 
-/// Pixel-Muenze.
+/// Pixel coin.
 fn coin() -> Div {
     div()
         .size(px(20.))
@@ -1301,7 +1301,7 @@ fn coin() -> Div {
         .child(div().w(px(4.)).h(px(10.)).bg(c(0xa07800)))
 }
 
-/// Pixel-Schloss fuer gesperrte Accessoires.
+/// Pixel lock for locked accessories.
 fn lock() -> Div {
     div()
         .absolute()
@@ -1327,7 +1327,7 @@ impl Render for SettingsView {
         };
         let err = self.store.error.clone();
 
-        // Eigene Scrollleiste (gpui zeichnet keine)
+        // Custom scrollbar (gpui draws none)
         let vh = self.scroll.bounds().size.height;
         let max = self.scroll.max_offset().y;
         let thumb = if max > px(1.) && vh > px(0.) {
@@ -1340,7 +1340,7 @@ impl Render for SettingsView {
         } else {
             None
         };
-        // Layout laeuft nach render: haben sich die Werte geaendert, ein Frame spaeter nachziehen.
+        // Layout runs after render: if the values changed, catch up one frame later.
         let now = (f32::from(vh), f32::from(max), f32::from(self.scroll.offset().y));
         if now != self.last_scroll {
             self.last_scroll = now;

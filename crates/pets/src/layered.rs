@@ -1,4 +1,4 @@
-//! Layered Window mit eigener DIB-Section (premultiplied BGRA) und UpdateLayeredWindow.
+//! Layered window with its own DIB section (premultiplied BGRA) and UpdateLayeredWindow.
 
 use std::ptr::{null, null_mut};
 
@@ -23,7 +23,7 @@ pub struct Layered {
 }
 
 impl Layered {
-    /// `click_through` = WS_EX_TRANSPARENT (z. B. Fussspuren).
+    /// `click_through` = WS_EX_TRANSPARENT (e.g. footprints).
     pub fn new(class: &[u16], w: i32, h: i32, click_through: bool) -> Layered {
         let mut ex = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE;
         if click_through {
@@ -73,7 +73,7 @@ impl Layered {
         unsafe { std::slice::from_raw_parts_mut(self.bits, (self.w * self.h) as usize) }
     }
 
-    /// Inhalt und Position setzen, `alpha` = Gesamtdeckkraft.
+    /// Set content and position, `alpha` = overall opacity.
     pub fn present(&mut self, x: i32, y: i32, alpha: u8) {
         let pt = POINT { x, y };
         let sz = SIZE { cx: self.w, cy: self.h };
@@ -87,7 +87,7 @@ impl Layered {
         self.show(true);
     }
 
-    /// Nur verschieben (ohne Neuzeichnen).
+    /// Move only (without redrawing).
     pub fn move_to(&mut self, x: i32, y: i32) {
         if self.pos != (x, y) {
             unsafe {
@@ -97,7 +97,7 @@ impl Layered {
         }
     }
 
-    /// Verschieben in einen DeferWindowPos-Block (`hdwp` null = sofort). Liefert den neuen Block.
+    /// Move into a DeferWindowPos block (`hdwp` null = immediately). Returns the new block.
     pub fn defer_move(&mut self, hdwp: HDWP, x: i32, y: i32) -> HDWP {
         if self.pos == (x, y) {
             return hdwp;
@@ -179,8 +179,8 @@ pub fn screen_luma(x: i32, y: i32, w: i32, h: i32) -> Option<f32> {
     }
 }
 
-/// Textfeld: misst Text, zeichnet Hintergrund-Form und Text in ein Layered Window.
-/// GDI loescht beim Textzeichnen den Alphakanal; danach wird er aus der Form wiederhergestellt.
+/// Text box: measures text, draws background shape and text into a layered window.
+/// GDI clears the alpha channel when drawing text; afterwards it is restored from the shape.
 pub struct TextBox<'a> {
     pub text: &'a str,
     pub bg: u32,
@@ -189,7 +189,7 @@ pub struct TextBox<'a> {
     pub max_w: i32,
     pub font_px: i32,
     pub pad: i32,
-    /// Pixel-Ecke (eckig abgeschnitten) und Zipfel unten.
+    /// Pixel corner (cut off square) and tail at the bottom.
     pub tail: bool,
 }
 
@@ -206,7 +206,7 @@ fn colorref(c: u32) -> COLORREF {
 }
 
 impl TextBox<'_> {
-    /// Erzeugt das Fenster mit fertigem Inhalt (noch nicht gezeigt).
+    /// Creates the window with finished content (not shown yet).
     pub fn render(&self, class: &[u16]) -> Layered {
         let text: Vec<u16> = self.text.encode_utf16().collect();
         let tail_h = if self.tail { self.pad } else { 0 };
@@ -221,7 +221,7 @@ impl TextBox<'_> {
             let body_h = h - tail_h;
             let shape = |x: i32, y: i32| -> Option<u32> {
                 let b = self.pad / 3;
-                // Pixel-Ecken: 2x2 abgeschnitten
+                // Pixel corners: 2x2 cut off
                 let corner = (x < b || x >= w - b) && (y < b || y >= body_h - b);
                 if y < body_h {
                     if corner {
@@ -230,7 +230,7 @@ impl TextBox<'_> {
                     let edge = x < b / 2 + 1 || x >= w - b / 2 - 1 || y < b / 2 + 1 || y >= body_h - b / 2 - 1;
                     return Some(if edge { self.border } else { self.bg });
                 }
-                // Zipfel unten links
+                // Tail bottom left
                 let ty = y - body_h;
                 let tx = x - self.pad;
                 (tx >= 0 && tx < tail_h - ty).then_some(if tx == 0 || tx == tail_h - ty - 1 { self.border } else { self.bg })

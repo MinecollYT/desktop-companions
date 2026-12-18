@@ -1,9 +1,9 @@
-//! Reine Geometrie (ohne Win32): begehbare Segmente und kletterbare Kanten aus
-//! Monitor-Arbeitsbereichen und Fenstern in Z-Reihenfolge berechnen.
+//! Pure geometry (no Win32): compute walkable segments and climbable edges from
+//! monitor work areas and windows in Z order.
 
 use crate::{MonitorId, WindowId};
 
-/// Rechteck in physischen Pixeln, rechts/unten exklusiv.
+/// Rectangle in physical pixels, right/bottom exclusive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rect {
     pub left: i32,
@@ -44,44 +44,44 @@ impl Rect {
     }
 }
 
-/// Art einer horizontalen Flaeche.
+/// Kind of a horizontal surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HKind {
-    /// Oberkante eines fremden Fensters (man steht darauf).
+    /// Top edge of a foreign window (you stand on it).
     WindowTop,
-    /// Unterkante des Arbeitsbereichs (meist Oberkante der Taskleiste).
+    /// Bottom edge of the work area (usually the top edge of the taskbar).
     Floor,
-    /// Oberkante des Arbeitsbereichs (man haengt kopfueber daran).
+    /// Top edge of the work area (you hang upside down from it).
     Ceiling,
 }
 
-/// Auf welcher Seite der Kante das Feste liegt. Das Tier klettert auf der anderen Seite.
+/// Which side of the edge the solid is on. The pet climbs on the other side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Left,
     Right,
 }
 
-/// Horizontales Segment `[x0, x1)` auf Hoehe `y`.
+/// Horizontal segment `[x0, x1)` at height `y`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HSegment {
     pub y: i32,
     pub x0: i32,
     pub x1: i32,
     pub kind: HKind,
-    /// Fenster, zu dem die Kante gehoert (nur bei `WindowTop`).
+    /// Window the edge belongs to (only for `WindowTop`).
     pub window: Option<WindowId>,
     pub monitor: MonitorId,
 }
 
-/// Vertikale Kante `[y0, y1)` bei `x`.
+/// Vertical edge `[y0, y1)` at `x`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VEdge {
     pub x: i32,
     pub y0: i32,
     pub y1: i32,
     pub solid: Side,
-    /// `None` = Bildschirmrand (Arbeitsbereich).
+    /// `None` = screen edge (work area).
     pub window: Option<WindowId>,
     pub monitor: MonitorId,
 }
@@ -92,7 +92,7 @@ pub struct Surfaces {
     pub vertical: Vec<VEdge>,
 }
 
-/// Zieht die Intervalle `cuts` von `[a, b)` ab. Ergebnis sortiert.
+/// Subtracts the intervals `cuts` from `[a, b)`. Result is sorted.
 pub fn subtract_intervals(
     a: i32,
     b: i32,
@@ -124,16 +124,16 @@ pub fn subtract_intervals(
     out
 }
 
-/// Berechnet alle Flaechen.
+/// Computes all surfaces.
 ///
-/// * `work_areas`: Arbeitsbereich je Monitor.
-/// * `windows`: sichtbare fremde Fenster, **oberstes zuerst** (Z-Reihenfolge).
-/// * `min_len`: kuerzere Stuecke werden verworfen (Splitter).
+/// * `work_areas`: work area per monitor.
+/// * `windows`: visible foreign windows, **topmost first** (Z order).
+/// * `min_len`: shorter pieces are discarded (slivers).
 ///
-/// Verdeckung: Eine Kante zaehlt nur dort, wo ihre Pixelzeile/-spalte nicht von einem
-/// hoeher liegenden Fenster ueberdeckt wird. Fensterkanten werden auf Arbeitsbereiche
-/// zugeschnitten; Oberkanten auf Hoehe der Decke oder darueber (maximiert) entfallen.
-/// Bildschirmwaende entfallen dort, wo ein Nachbarmonitor nahtlos anschliesst.
+/// Occlusion: an edge only counts where its pixel row/column is not covered by a
+/// higher window. Window edges are clipped to work areas; top edges at ceiling height or above
+/// (maximized) are dropped.
+/// Screen walls are dropped where a neighboring monitor connects seamlessly.
 pub fn compute_surfaces(
     work_areas: &[(MonitorId, Rect)],
     windows: &[(WindowId, Rect)],
@@ -142,7 +142,7 @@ pub fn compute_surfaces(
     let mut s = Surfaces::default();
     let min_len = min_len.max(1);
 
-    // Bildschirm: Boden, Decke, Waende.
+    // Screen: floor, ceiling, walls.
     for &(mon, w) in work_areas {
         if w.is_empty() {
             continue;
@@ -164,7 +164,7 @@ pub fn compute_surfaces(
             monitor: mon,
         });
 
-        // Linke Wand bei x = left, Feste links. Nachbar mit right == left schneidet raus.
+        // Left wall at x = left, solid on the left. A neighbor with right == left cuts it out.
         let left_cuts = work_areas
             .iter()
             .filter(|(m, o)| *m != mon && o.right == w.left)
@@ -205,7 +205,7 @@ pub fn compute_surfaces(
         }
         let above = &windows[..i];
 
-        // Oberkante: Pixelzeile r.top.
+        // Top edge: pixel row r.top.
         let y = r.top;
         let cuts = above
             .iter()
@@ -231,9 +231,9 @@ pub fn compute_surfaces(
             }
         }
 
-        // Seitenkanten: linke Pixelspalte r.left (Feste rechts), rechte Spalte r.right-1 (Feste links).
-        // Kanten, die auf dem Rand ihres Arbeitsbereichs liegen (maximiert, angedockt), entfallen:
-        // dort gibt es keinen Platz zum Klettern, die Bildschirmwand uebernimmt.
+        // Side edges: left pixel column r.left (solid on the right), right column r.right-1 (solid on the left).
+        // Edges lying on the border of their work area (maximized, docked) are dropped:
+        // there is no room to climb, the screen wall takes over.
         for (col, x, solid) in [
             (r.left, r.left, Side::Right),
             (r.right - 1, r.right, Side::Left),
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(tops(&s, A), vec![(200, 100, 600)]);
         assert_eq!(sides(&s, A, Side::Right), vec![(100, 200, 500)]);
         assert_eq!(sides(&s, A, Side::Left), vec![(600, 200, 500)]);
-        // Boden, Decke, 2 Waende
+        // floor, ceiling, 2 walls
         assert!(
             s.horizontal
                 .iter()
@@ -343,14 +343,14 @@ mod tests {
     #[test]
     fn top_edge_split_by_window_above() {
         let work = [(M1, Rect::new(0, 0, 1920, 1040))];
-        // B liegt ueber A und ueberdeckt die Mitte von A's Oberkante.
+        // B is above A and covers the middle of A's top edge.
         let wins = [
             (B, Rect::new(300, 100, 400, 700)),
             (A, Rect::new(100, 200, 600, 500)),
         ];
         let s = compute_surfaces(&work, &wins, 4);
         assert_eq!(tops(&s, A), vec![(200, 100, 300), (200, 400, 600)]);
-        // B selbst ist oben, unverdeckt.
+        // B itself is on top, uncovered.
         assert_eq!(tops(&s, B), vec![(100, 300, 400)]);
     }
 
@@ -363,9 +363,9 @@ mod tests {
         ];
         let s = compute_surfaces(&work, &wins, 4);
         assert_eq!(tops(&s, A), vec![(200, 100, 600)]);
-        // B's Oberkante (y=100) liegt ueber A, also frei.
+        // B's top edge (y=100) is above A, so free.
         assert_eq!(tops(&s, B), vec![(100, 300, 400)]);
-        // B's linke Kante x=300 liegt in A's Spalten, y 200..500 verdeckt.
+        // B's left edge x=300 lies in A's columns, y 200..500 covered.
         assert_eq!(
             sides(&s, B, Side::Right),
             vec![(300, 100, 200), (300, 500, 700)]
@@ -389,8 +389,8 @@ mod tests {
     fn multiple_occluders_and_min_len() {
         let work = [(M1, Rect::new(0, 0, 1920, 1040))];
         let wins = [
-            (B, Rect::new(0, 150, 103, 300)),   // laesst 100..103 verdeckt
-            (C, Rect::new(105, 150, 300, 300)), // 103..105 bleibt frei, nur 2 px
+            (B, Rect::new(0, 150, 103, 300)),   // leaves 100..103 covered
+            (C, Rect::new(105, 150, 300, 300)), // 103..105 stays free, only 2 px
             (A, Rect::new(100, 200, 600, 500)),
         ];
         let s = compute_surfaces(&work, &wins, 4);
@@ -407,11 +407,11 @@ mod tests {
         let s = compute_surfaces(&work, &wins, 4);
         assert!(tops(&s, A).is_empty());
         assert!(tops(&s, B).is_empty());
-        // Maximiert: Seitenkanten liegen auf den Waenden und entfallen.
+        // Maximized: side edges lie on the walls and are dropped.
         assert!(s.vertical.iter().all(|e| e.window != Some(A)));
-        // B liegt unter A: Seitenkanten komplett verdeckt.
+        // B is below A: side edges completely covered.
         assert!(sides(&s, B, Side::Right).is_empty());
-        // Allein ragt B oben raus: Seitenkante auf den Arbeitsbereich gekuerzt.
+        // B alone sticks out at the top: side edge clipped to the work area.
         let s = compute_surfaces(&work, &[(B, Rect::new(100, -50, 500, 300))], 4);
         assert_eq!(sides(&s, B, Side::Right), vec![(100, 0, 300)]);
     }
@@ -422,7 +422,7 @@ mod tests {
             (M1, Rect::new(0, 0, 1920, 1040)),
             (M2, Rect::new(1920, 0, 3840, 1040)),
         ];
-        // Linke Haelfte von M2 angedockt.
+        // Left half of M2 docked.
         let s = compute_surfaces(&work, &[(A, Rect::new(1920, 0, 2880, 1040))], 4);
         assert!(sides(&s, A, Side::Right).is_empty());
         assert_eq!(sides(&s, A, Side::Left), vec![(2880, 0, 1040)]);
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn shared_monitor_wall_removed() {
-        // M2 rechts neben M1, aber kuerzer (Arbeitsbereich 0..800).
+        // M2 right of M1, but shorter (work area 0..800).
         let work = [
             (M1, Rect::new(0, 0, 1920, 1040)),
             (M2, Rect::new(1920, 0, 3000, 800)),
@@ -467,7 +467,7 @@ mod tests {
             .filter(|e| e.monitor == M2 && e.solid == Side::Left)
             .collect();
         assert!(m2_left.is_empty());
-        // Aeussere Waende bleiben.
+        // Outer walls remain.
         assert!(
             s.vertical
                 .iter()

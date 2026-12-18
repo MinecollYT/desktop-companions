@@ -1,4 +1,4 @@
-//! Kleiner seedbarer PRNG (SplitMix64). Reicht fuer Spiellogik, kein Krypto.
+//! Small seedable PRNG (SplitMix64). Good enough for game logic, not for crypto.
 
 #[derive(Clone, Debug)]
 pub struct Rng(u64);
@@ -20,17 +20,17 @@ impl Rng {
         (self.next_u64() >> 32) as u32
     }
 
-    /// Gleichverteilt in [0, 1).
+    /// Uniform in [0, 1).
     pub fn f32(&mut self) -> f32 {
         (self.next_u64() >> 40) as f32 / (1u64 << 24) as f32
     }
 
-    /// Gleichverteilt in [lo, hi).
+    /// Uniform in [lo, hi).
     pub fn range_f32(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.f32()
     }
 
-    /// Gleichverteilt in [0, n). n == 0 liefert 0.
+    /// Uniform in [0, n). n == 0 returns 0.
     pub fn below(&mut self, n: usize) -> usize {
         if n == 0 { 0 } else { (self.next_u64() % n as u64) as usize }
     }
@@ -39,7 +39,7 @@ impl Rng {
         self.f32() < p
     }
 
-    /// Gewichtete Auswahl, liefert Index. None wenn alle Gewichte 0 sind.
+    /// Weighted choice, returns the index. None if all weights are 0.
     pub fn weighted(&mut self, weights: &[u32]) -> Option<usize> {
         let total: u64 = weights.iter().map(|&w| w as u64).sum();
         if total == 0 {

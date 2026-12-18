@@ -1,6 +1,6 @@
-//! Einstellungsfenster (gpui) im Stil von Prototyp 04 "Retro 8-bit".
-//! Eigener Prozess: wird vom Tierprozess nur bei Bedarf gestartet und belegt nach dem
-//! Schliessen keinen RAM. Kommunikation nur ueber Config/SaveState-Dateien (companion-core).
+//! Settings window (gpui) in a retro 8-bit style.
+//! Separate process: the pet process starts it only on demand, and it uses no RAM
+//! after closing. Communication only through the Config/SaveState files (companion-core).
 #![windows_subsystem = "windows"]
 
 mod data;

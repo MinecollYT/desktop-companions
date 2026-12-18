@@ -1,4 +1,4 @@
-//! Umgebung: desktop-Flaechen -> core-Segmente mit stabilen IDs.
+//! Environment: desktop surfaces -> core segments with stable IDs.
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -12,15 +12,15 @@ fn seg_id(parts: impl Hash) -> u64 {
     h.finish()
 }
 
-/// Taskleiste liegt unten, wenn der Arbeitsbereich vor dem Bildschirmrand endet.
+/// Taskbar is at the bottom when the work area ends before the screen edge.
 fn taskbar_bottom(m: &Monitor) -> bool {
     m.work.bottom < m.bounds.bottom
 }
 
-/// Wandelt Flaechen in Segmente. IDs: Art + Besitzer + laufende Nummer pro Besitzer,
-/// damit ein Tier auf einem verschobenen Fenster dasselbe Segment behaelt.
-/// Zusaetzlich: Bildschirmboden unter einer unteren Taskleiste (Owner::Screen), damit
-/// Tiere bei abgeschaltetem "Fenster und Taskleiste" am Bildschirmrand laufen.
+/// Converts surfaces into segments. IDs: kind + owner + running number per owner,
+/// so a pet on a moved window keeps the same segment.
+/// Additionally: screen floor below a bottom taskbar (Owner::Screen), so
+/// pets walk along the screen edge when "windows and taskbar" is switched off.
 pub fn to_segments(s: &Surfaces, monitors: &[Monitor], out: &mut Vec<Segment>) {
     out.clear();
     let mut ord: HashMap<(u8, i64), u32> = HashMap::new();
@@ -61,7 +61,7 @@ pub fn to_segments(s: &Surfaces, monitors: &[Monitor], out: &mut Vec<Segment>) {
     }
 }
 
-/// Monitor, auf dem ein Punkt liegt (sonst der naechste).
+/// Monitor containing a point (otherwise the nearest).
 pub fn monitor_at(monitors: &[Monitor], x: i32, y: i32) -> Option<&Monitor> {
     monitors.iter().find(|m| m.bounds.contains(x, y)).or_else(|| {
         monitors.iter().min_by_key(|m| {
@@ -72,7 +72,7 @@ pub fn monitor_at(monitors: &[Monitor], x: i32, y: i32) -> Option<&Monitor> {
     })
 }
 
-/// Nur den primaeren Monitor verwenden (Einstellung "Alle Monitore nutzen" aus).
+/// Use only the primary monitor (setting "Use all monitors" off).
 pub fn filter_primary(monitors: &mut Vec<Monitor>) {
     if let Some(p) = monitors.iter().position(|m| m.primary) {
         let keep = monitors[p];
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(top(&sb).x, 150.0);
         assert!(sa.iter().any(|s| s.owner == Owner::Taskbar && s.y == 1040.0));
         assert!(sa.iter().any(|s| s.owner == Owner::Screen && s.kind == SegKind::Floor && s.y == 1080.0 && s.x == 0.0));
-        // Monitor 2 ohne Taskleiste: Boden gehoert dem Bildschirm
+        // Monitor 2 without taskbar: floor belongs to the screen
         assert!(sa.iter().any(|s| s.owner == Owner::Screen && s.kind == SegKind::Floor && s.x == 1920.0 && s.y == 1080.0));
         let mut ids: Vec<u64> = sa.iter().map(|s| s.id).collect();
         ids.sort();

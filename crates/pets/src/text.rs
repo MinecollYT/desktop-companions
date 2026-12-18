@@ -1,4 +1,4 @@
-//! Texte: i18n aus core, mit eingebauten Ersatztexten fuer Schluessel, die (noch) fehlen.
+//! Texts: i18n from core, with built-in fallback texts for keys that are (still) missing.
 
 use companion_core::{I18n, Lang};
 

@@ -1,8 +1,8 @@
-//! Daten: Pfade, Config/SaveState laden und speichern (ueber companion-core), Ortszeit.
+//! Data: paths, loading and saving Config/SaveState (via companion-core), local time.
 //!
-//! Vor jeder Aenderung wird die Datei frisch von der Platte gelesen, damit Aenderungen des
-//! Tierprozesses (Geschenke, Wecker, Tray) nicht ueberschrieben werden. Gespeichert wird atomar
-//! von core (tmp + rename), der Tierprozess laedt per Datei-Watch neu.
+//! Before every change the file is re-read from disk so that changes made by the pet
+//! process (gifts, alarms, tray) are not overwritten. Saving is atomic and done by core
+//! (tmp + rename); the pet process reloads through a file watch.
 
 use companion_core::{Catalog, Config, I18n, Lang, SaveState};
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// Gleiche Pfade wie der Tierprozess (companion_core::paths, Env DESKTOP_COMPANIONS_DIR).
+    /// Same paths as the pet process (companion_core::paths, Env DESKTOP_COMPANIONS_DIR).
     pub fn new() -> Paths {
         use companion_core::paths;
         Paths { root: paths::app_dir(), config: paths::config_file(), save: paths::save_file(), mods: paths::mods_dir() }
@@ -28,7 +28,7 @@ pub struct Store {
     pub save: SaveState,
     pub catalog: Catalog,
     pub i18n: I18n,
-    /// Letzter Fehler beim Speichern/Laden, wird im Fenster angezeigt.
+    /// Last error while saving/loading, shown in the window.
     pub error: Option<String>,
 }
 
@@ -57,7 +57,7 @@ impl Store {
         self.i18n = I18n::load(Lang::from_code(&self.cfg.language), Some(&self.paths.mods)).0;
     }
 
-    /// Config frisch lesen, aendern, speichern.
+    /// Re-read the config, modify it, save it.
     pub fn edit_cfg(&mut self, f: impl FnOnce(&mut Config)) {
         let mut c = Config::load(&self.paths.config).unwrap_or_else(|_| self.cfg.clone());
         f(&mut c);
@@ -66,7 +66,7 @@ impl Store {
         self.cfg = c;
     }
 
-    /// SaveState frisch lesen, aendern, speichern (nur wenn `f` true liefert).
+    /// Re-read the SaveState, modify it, save it (only if `f` returns true).
     pub fn edit_save(&mut self, f: impl FnOnce(&mut SaveState, &Catalog) -> bool) {
         let mut s = SaveState::load(&self.paths.save).unwrap_or_else(|_| self.save.clone());
         if f(&mut s, &self.catalog) {
@@ -76,7 +76,7 @@ impl Store {
     }
 }
 
-// ---------- Ortszeit (Win32, beachtet Sommerzeit) ----------
+// ---------- Local time (Win32, respects daylight saving time) ----------
 
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::System::Time::{
@@ -107,7 +107,7 @@ fn unix_to_local(t: i64) -> Option<SYSTEMTIME> {
     let ft = FILETIME { dwLowDateTime: v as u32, dwHighDateTime: (v >> 32) as u32 };
     let mut utc = zero_st();
     let mut local = zero_st();
-    // SAFETY: Zeiger auf gueltige lokale Strukturen, keine Zeitzone = aktuelle.
+    // SAFETY: pointers to valid local structs; a null time zone means the current one.
     unsafe {
         if FileTimeToSystemTime(&ft, &mut utc) == 0
             || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) == 0
@@ -121,7 +121,7 @@ fn unix_to_local(t: i64) -> Option<SYSTEMTIME> {
 fn local_to_unix(local: &SYSTEMTIME) -> Option<i64> {
     let mut utc = zero_st();
     let mut ft = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
-    // SAFETY: wie oben.
+    // SAFETY: same as above.
     unsafe {
         if TzSpecificLocalTimeToSystemTime(std::ptr::null(), local, &mut utc) == 0
             || SystemTimeToFileTime(&utc, &mut ft) == 0
@@ -133,7 +133,7 @@ fn local_to_unix(local: &SYSTEMTIME) -> Option<i64> {
     Some((v - EPOCH_DIFF) / 10_000_000)
 }
 
-/// Unix-Zeit als lokale Uhrzeit "HH:MM".
+/// Unix time as local time of day "HH:MM".
 pub fn hm_string(t: i64) -> String {
     match unix_to_local(t) {
         Some(s) => format!("{:02}:{:02}", s.wHour, s.wMinute),
@@ -141,7 +141,7 @@ pub fn hm_string(t: i64) -> String {
     }
 }
 
-/// Naechster Zeitpunkt (ab jetzt) mit lokaler Uhrzeit h:m.
+/// Next point in time (from now) with local time of day h:m.
 pub fn next_at(h: u16, m: u16) -> i64 {
     let now = now_unix();
     let Some(mut st) = unix_to_local(now) else { return now };
@@ -153,7 +153,7 @@ pub fn next_at(h: u16, m: u16) -> i64 {
     if t <= now { t + 86_400 } else { t }
 }
 
-/// "7:5", "07:05", "0705" usw. zu (h, m).
+/// "7:5", "07:05", "0705" etc. to (h, m).
 pub fn parse_hm(s: &str) -> Option<(u16, u16)> {
     let s = s.trim();
     let (h, m) = match s.split_once(':') {

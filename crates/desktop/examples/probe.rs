@@ -1,5 +1,5 @@
 //! `cargo run --example probe [-- --watch] [-- --autostart-test]`
-//! Gibt Monitore, Fenster, Flaechen, Vollbildstatus und Idle-Zeit aus.
+//! Prints monitors, windows, surfaces, fullscreen state and idle time.
 
 use desktop::*;
 
@@ -20,7 +20,7 @@ fn main() {
         );
     }
 
-    println!("\n== Fenster (oberstes zuerst)");
+    println!("\n== Windows (topmost first)");
     for w in visible_windows() {
         println!(
             "  {:?} {:<32} {:?}{}",
@@ -75,12 +75,12 @@ fn main() {
             "\n== Autostart-Test: gesetzt={got:?} nach_entfernen={after:?} ok={}",
             got.as_deref() == Some(&cmd) && after.is_none()
         );
-        remove_autostart(name).unwrap(); // zweimal entfernen darf nicht fehlschlagen
+        remove_autostart(name).unwrap(); // removing twice must not fail
     }
 
-    // --move <hwnd>: Fenster 40 px nach rechts und zurueck.
+    // --move <hwnd>: window 40 px to the right and back.
     if let Some(i) = args.iter().position(|a| a == "--move") {
-        let id = WindowId(args[i + 1].parse().expect("hwnd als Zahl"));
+        let id = WindowId(args[i + 1].parse().expect("hwnd as number"));
         let before = window_rect(id);
         let r1 = move_window(id, 40, 0);
         std::thread::sleep(std::time::Duration::from_millis(300));
@@ -88,7 +88,7 @@ fn main() {
         let r2 = move_window(id, -40, 0);
         std::thread::sleep(std::time::Duration::from_millis(300));
         println!(
-            "\n== Move: {r1:?}/{r2:?} vorher={before:?} verschoben={mid:?} zurueck={:?}",
+            "\n== Move: {r1:?}/{r2:?} before={before:?} moved={mid:?} back={:?}",
             window_rect(id)
         );
     }
@@ -98,14 +98,14 @@ fn main() {
     }
 }
 
-/// 10 s Nachrichtenschleife: zeigt, wann der Hook ein Neuberechnen ausloest.
+/// 10 s message loop: shows when the hook triggers a recompute.
 fn watch() {
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
     };
     let w = SurfaceWatcher::install();
     println!(
-        "\n== Watch 10 s, Hooks aktiv: {} (Fenster bewegen, Esc halten, tippen)",
+        "\n== Watch 10 s, hooks active: {} (move windows, hold Esc, type)",
         w.hook_count()
     );
     let mut input = InputWatcher::new();

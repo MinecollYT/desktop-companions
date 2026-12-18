@@ -1,9 +1,9 @@
-//! Plattformunabhaengige Kernlogik fuer DesktopCompanions.
+//! Platform-independent core logic for DesktopCompanions.
 //!
-//! Keine Win32-Abhaengigkeit. Zeit, Eingaben und Umgebung (Segmente) werden
-//! von aussen uebergeben, Ausgaben sind reine Daten (Aktionen).
+//! No Win32 dependency. Time, input and environment (segments) are
+//! passed in from outside; outputs are plain data (actions).
 
-// Tests bauen Configs bewusst per Default + Feldzuweisung.
+// Tests deliberately build configs via Default + field assignment.
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
 
 pub mod behavior;
@@ -50,7 +50,7 @@ impl From<io::Error> for Error {
     }
 }
 
-/// Liest eine TOML-Datei. Fehlt die Datei, kommt `T::default()`.
+/// Reads a TOML file. If the file is missing, returns `T::default()`.
 pub(crate) fn load_toml<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, Error> {
     match fs::read_to_string(path) {
         Ok(s) => toml::from_str(&s).map_err(|e| Error::Parse(format!("{}: {e}", path.display()))),
@@ -59,7 +59,7 @@ pub(crate) fn load_toml<T: serde::de::DeserializeOwned + Default>(path: &Path) -
     }
 }
 
-/// Schreibt atomar (tmp + rename), legt Elternordner an.
+/// Writes atomically (tmp + rename), creates parent directories.
 pub(crate) fn save_toml<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), Error> {
     let s = toml::to_string_pretty(value).map_err(|e| Error::Parse(e.to_string()))?;
     if let Some(dir) = path.parent() {

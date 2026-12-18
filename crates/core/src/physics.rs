@@ -1,11 +1,11 @@
-//! Einfache 2D-Physik in Bildschirm-Pixeln (y nach unten).
-//! Position = Fusspunkt (unten Mitte) des Sprites.
+//! Simple 2D physics in screen pixels (y down).
+//! Position = foot point (bottom center) of the sprite.
 //!
-//! Die Umgebung kommt als Liste von Segmenten (vom Desktop-Crate):
-//! Floor = Oberkante, auf der man steht (Fenster-Oberkante, Taskleiste, Bildschirmboden),
-//! Ceiling = Unterkante, an der man haengt (Bildschirmoberkante),
-//! Wall = senkrechte Kante (Fensterseiten, Bildschirmraender).
-//! Segment-IDs muessen ueber Frames stabil sein, damit Tiere auf Fenstern mitfahren.
+//! The environment comes as a list of segments (from the desktop crate):
+//! Floor = top edge to stand on (window top, taskbar, screen floor),
+//! Ceiling = bottom edge to hang from (top of the screen),
+//! Wall = vertical edge (window sides, screen borders).
+//! Segment IDs must be stable across frames so pets ride along on windows.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SegKind {
@@ -18,11 +18,11 @@ pub enum SegKind {
 pub enum Owner {
     Screen,
     Taskbar,
-    /// Fenster-Handle o. ae., fuer "Fenster herumziehen".
+    /// Window handle or similar, for "drag windows around".
     Window(u64),
 }
 
-/// Horizontal: von (x, y) bis (x + len, y). Vertikal (Wall): von (x, y) bis (x, y + len).
+/// Horizontal: from (x, y) to (x + len, y). Vertical (Wall): from (x, y) to (x, y + len).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Segment {
     pub id: u64,
@@ -50,22 +50,22 @@ pub enum Contact {
     Air,
     Floor { seg: u64, last: [f32; 2] },
     Ceiling { seg: u64, last: [f32; 2] },
-    /// side = +1: Wand rechts vom Tier, -1: links.
+    /// side = +1: wall to the right of the pet, -1: left.
     Wall { seg: u64, side: i8, last: [f32; 2] },
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct PhysParams {
-    /// Pixel/s^2. None = Schwerkraft aus (Tiere schweben nach Wurf aus).
+    /// Pixels/s^2. None = gravity off (pets float after being thrown).
     pub gravity: Option<f32>,
     pub max_fall: f32,
-    /// Energie, die beim Abprallen an Waenden bleibt (0..1).
+    /// Energy retained when bouncing off walls (0..1).
     pub bounce: f32,
-    /// Sprite-Hoehe in Pixeln (fuer Deckenkollision).
+    /// Sprite height in pixels (for ceiling collision).
     pub height: f32,
-    /// Max. Wurfgeschwindigkeit in Pixel/s.
+    /// Max. throw speed in pixels/s.
     pub max_throw: f32,
-    /// false = nur Screen-Segmente benutzen (Fenster/Taskleiste aus).
+    /// false = use only screen segments (windows/taskbar off).
     pub use_windows: bool,
 }
 
@@ -78,11 +78,11 @@ impl PhysParams {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StepEvent {
     None,
-    /// In der Luft auf einem Boden gelandet. Wert = Aufprallgeschwindigkeit.
+    /// Landed on a floor while airborne. Value = impact speed.
     Landed(f32),
-    /// Segment weg oder zu kurz geworden: faellt.
+    /// Segment gone or became too short: falls.
     LostSupport,
-    /// Ende des Segments erreicht. -1 = Anfang (links/oben), +1 = Ende (rechts/unten).
+    /// End of the segment reached. -1 = start (left/top), +1 = end (right/bottom).
     AtEnd(i8),
 }
 
@@ -150,7 +150,7 @@ impl Body {
         self.vy = 0.0;
     }
 
-    /// Waehrend Halten: Position setzen, Geschwindigkeit fuer den Wurf mitschaetzen.
+    /// While held: set position, estimate velocity for the throw.
     pub fn drag_to(&mut self, x: f32, y: f32, dt: f32) {
         if dt > 0.0 {
             let (nvx, nvy) = ((x - self.x) / dt, (y - self.y) / dt);
@@ -161,7 +161,7 @@ impl Body {
         self.y = y;
     }
 
-    /// Loslassen = werfen mit dem geschaetzten Schwung.
+    /// Release = throw with the estimated momentum.
     pub fn release(&mut self, p: &PhysParams) {
         self.held = false;
         self.contact = Contact::Air;
@@ -252,7 +252,7 @@ impl Body {
         let (ox, oy) = (self.x, self.y);
         let (mut nx, mut ny) = (ox + self.vx * dt, oy + self.vy * dt);
 
-        // Waende: abprallen
+        // Walls: bounce off
         let mid = (oy + ny) * 0.5 - p.height * 0.5;
         for s in segs.iter().filter(|s| s.kind == SegKind::Wall && p.usable(s)) {
             let crosses = (ox < s.x && nx >= s.x) || (ox > s.x && nx <= s.x);
@@ -262,7 +262,7 @@ impl Body {
             }
         }
 
-        // Decke: Kopf stoesst an
+        // Ceiling: head bumps
         if self.vy < 0.0 {
             for s in segs.iter().filter(|s| s.kind == SegKind::Ceiling && p.usable(s)) {
                 let (oh, nh) = (oy - p.height, ny - p.height);
@@ -273,7 +273,7 @@ impl Body {
             }
         }
 
-        // Boden: naechstliegender gekreuzter Boden gewinnt
+        // Floor: the nearest crossed floor wins
         if self.vy >= 0.0 {
             let mut best: Option<&Segment> = None;
             for s in segs.iter().filter(|s| s.kind == SegKind::Floor && p.usable(s)) {
@@ -300,7 +300,7 @@ impl Body {
     }
 }
 
-/// Wand, die an Punkt (x, y) beginnt bzw. ihn enthaelt und nach oben weitergeht.
+/// Wall that starts at or contains point (x, y) and continues upward.
 pub fn wall_up_from(segs: &[Segment], x: f32, y: f32, p: &PhysParams) -> Option<Segment> {
     segs.iter()
         .filter(|s| s.kind == SegKind::Wall && p.usable(s))
@@ -308,7 +308,7 @@ pub fn wall_up_from(segs: &[Segment], x: f32, y: f32, p: &PhysParams) -> Option<
         .copied()
 }
 
-/// Was oben an einer Wand anschliesst: Decke (bevorzugt, wenn erlaubt) oder Boden.
+/// What joins at the top of a wall: ceiling (preferred, if allowed) or floor.
 pub fn top_of_wall(segs: &[Segment], wall: &Segment, ceiling_ok: bool, p: &PhysParams) -> Option<Segment> {
     let near = |s: &&Segment| (s.y - wall.y).abs() <= 3.0 && s.spans_x(wall.x) && p.usable(s);
     let ceil = segs.iter().filter(|s| s.kind == SegKind::Ceiling).find(near);
@@ -316,7 +316,7 @@ pub fn top_of_wall(segs: &[Segment], wall: &Segment, ceiling_ok: bool, p: &PhysP
     if ceiling_ok { ceil.or(floor) } else { floor }.copied()
 }
 
-/// Wand am Ende einer Decke (zum Runterklettern).
+/// Wall at the end of a ceiling (for climbing down).
 pub fn wall_down_from(segs: &[Segment], x: f32, y: f32, p: &PhysParams) -> Option<Segment> {
     segs.iter()
         .filter(|s| s.kind == SegKind::Wall && p.usable(s))
@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn lands_on_highest_crossed_floor_no_tunneling() {
-        // Sehr schnell, zwei Boeden in einem Schritt gekreuzt
+        // Very fast, crossed two floors in one step
         let segs = [floor(1, 0.0, 1000.0, 1920.0), floor(2, 400.0, 500.0, 200.0)];
         let mut b = Body::new(500.0, 400.0);
         b.vy = 1900.0;

@@ -1,8 +1,8 @@
-//! Verhaltens-Zustandsmaschine pro Tier.
+//! Behavior state machine per pet.
 //!
 //! Pro Frame: `Pet::update(&Input, &Config, &mut Rng, &mut Vec<Action>)`.
-//! Eingaben sind reine Daten, Ausgaben sind Aktionen fuer die Plattform.
-//! Position/Blickrichtung liest die Plattform direkt aus `pet.body` / `pet.facing`.
+//! Inputs are plain data, outputs are actions for the platform.
+//! The platform reads position/facing directly from `pet.body` / `pet.facing`.
 
 use crate::collect::StatKind;
 use crate::config::Config;
@@ -27,12 +27,12 @@ pub enum Anim {
     Play,
     Carry,
     Look,
-    /// Von hinten: sitzt auf Fensterkante/Taskleiste und schaut auf den Bildschirm.
+    /// From behind: sits on a window edge/taskbar and looks at the screen.
     Watch,
 }
 
 impl Anim {
-    /// Name wie in der Tier-Definition (mods::STANDARD_ANIMS).
+    /// Name as in the pet definition (mods::STANDARD_ANIMS).
     pub fn as_str(self) -> &'static str {
         match self {
             Anim::Idle => "idle",
@@ -68,7 +68,7 @@ pub enum SoundEvent {
 }
 
 impl SoundEvent {
-    /// Schluessel in `AnimalDef::sounds`.
+    /// Key in `AnimalDef::sounds`.
     pub fn key(self) -> &'static str {
         match self {
             SoundEvent::Idle => "idle",
@@ -82,7 +82,7 @@ impl SoundEvent {
     }
 }
 
-/// Sekunden, in denen schnelle Klicks aufs Tier zusammengezaehlt werden (Provokation/Biss).
+/// Seconds in which rapid clicks on the pet are counted together (provocation/bite).
 pub const POKE_WINDOW: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,34 +90,34 @@ pub enum Action {
     SetAnim(Anim),
     Sound(SoundEvent),
     Footprint { x: f32, y: f32, facing: i8 },
-    /// Harte Landung (Fall/Wurf) auf einem Boden, Fussspuren an: Staubwolke/Spritzer. `impact` in px/s.
+    /// Hard landing (fall/throw) on a floor with footprints on: dust cloud/splash. `impact` in px/s.
     Land { x: f32, y: f32, impact: f32 },
-    /// Fremdes Fenster verschieben (Owner::Window-ID).
+    /// Move a foreign window (Owner::Window ID).
     MoveWindow { window: u64, dx: f32, dy: f32 },
     SetCursor { x: f32, y: f32 },
-    /// Bild aus dem Meme-Ordner, Auswahl per seed.
+    /// Image from the meme folder, picked by seed.
     SpawnMeme { x: f32, y: f32, seed: u32 },
-    /// Notizzettel, Text per `I18n::note(seed)`.
+    /// Sticky note, text via `I18n::note(seed)`.
     SpawnNote { x: f32, y: f32, seed: u32 },
     OpenMenu { x: f32, y: f32 },
-    /// An `SaveState::record` weiterreichen.
+    /// Pass on to `SaveState::record`.
     Stat(StatKind),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MouseEvent {
-    /// Kurzer Klick aufs Tier (Provokation).
+    /// Short click on the pet (provocation).
     Click,
     GrabStart,
-    /// Neue Mausposition waehrend Halten (Fusspunkt-Koordinaten).
+    /// New mouse position while holding (foot-point coordinates).
     GrabMove { x: f32, y: f32 },
     GrabEnd,
-    /// Maus streicht uebers Tier.
+    /// Mouse strokes over the pet.
     Stroke,
     RightClick { x: f32, y: f32 },
-    /// Futter aufs Tier gezogen (Inventar zieht die Plattform ab).
+    /// Food dragged onto the pet (the platform deducts it from the inventory).
     Feed,
-    /// Spielzeug weggenommen.
+    /// Toy taken away.
     ToyTaken,
 }
 
@@ -131,13 +131,13 @@ pub struct Nearby {
 #[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
     pub dt: f32,
-    /// Sekunden seit letzter Tastatur/Maus-Eingabe des Users.
+    /// Seconds since the user's last keyboard/mouse input.
     pub idle_secs: f32,
-    /// Es wurde in diesem Frame getippt.
+    /// Typing happened in this frame.
     pub typing: bool,
     pub cursor: [f32; 2],
     pub mouse: Option<MouseEvent>,
-    /// Andere Tiere (ohne dieses).
+    /// Other pets (excluding this one).
     pub nearby: &'a [Nearby],
     pub focus: bool,
     pub segments: &'a [Segment],
@@ -148,7 +148,7 @@ pub enum State {
     Idle,
     Walk,
     Sit,
-    /// Sitzt mit dem Ruecken zum User auf Fensterkante/Taskleiste und schaut auf den Bildschirm.
+    /// Sits with its back to the user on a window edge/taskbar and looks at the screen.
     Watch,
     Sleep,
     Climb { up: bool },
@@ -183,22 +183,22 @@ impl State {
 pub struct Pet {
     pub id: u32,
     pub body: Body,
-    /// +1 rechts, -1 links
+    /// +1 right, -1 left
     pub facing: i8,
     pub state: State,
     pub anim: Anim,
-    /// Sekunden seit Start der aktuellen Animation (fuer AnimDef::frame_at).
+    /// Seconds since the current animation started (for AnimDef::frame_at).
     pub anim_time: f32,
-    /// Faktor aus AnimalDef::speed.
+    /// Factor from AnimalDef::speed.
     pub speed_mul: f32,
-    /// Abstand der Fussspuren in Sprite-Pixeln (AnimalDef::footprint.spacing), Default 10.
+    /// Footprint spacing in sprite pixels (AnimalDef::footprint.spacing), default 10.
     pub foot_spacing: f32,
-    /// Die Plattform legt Abdruecke selbst auf den Kontakt-Frames der Laufanimation
-    /// (`AnimDef::contact`); dann keine Abdruecke nach Strecke.
+    /// The platform places footprints itself on the contact frames of the walk animation
+    /// (`AnimDef::contact`); then no distance-based footprints.
     pub foot_contacts: bool,
     timer: f32,
     pokes: f32,
-    /// Restzeit des Klickfensters (schnelle Klicks zaehlen zusammen).
+    /// Remaining time of the click window (rapid clicks count together).
     poke_window: f32,
     since_prank: f32,
     typing_cd: f32,
@@ -242,14 +242,14 @@ impl Pet {
         }
     }
 
-    /// Sekunden bis zur naechsten eigenen Entscheidung (Zustands-Timer). Die Plattform weckt
-    /// im Stillstand genau dann auf, statt Entscheidungen aller Tiere auf einen Takt zu legen.
+    /// Seconds until the next own decision (state timer). The platform wakes
+    /// at exactly that moment when idle, instead of putting all pets' decisions on one tick.
     pub fn timer_left(&self) -> f32 {
         self.timer
     }
 
-    /// Restdauer des aktuellen Zustands mit einem Faktor strecken/stauchen (Plattform: Jitter
-    /// pro Tier, damit mehrere Tiere nicht im Gleichtakt wechseln). Endlose Zustaende bleiben.
+    /// Stretch/shrink the remaining duration of the current state by a factor (platform: jitter
+    /// per pet so several pets don't switch in lockstep). Endless states are unchanged.
     pub fn scale_timer(&mut self, k: f32) {
         if self.timer.is_finite() && self.timer < 1.0e6 && k.is_finite() && k > 0.0 {
             self.timer *= k;
@@ -257,8 +257,8 @@ impl Pet {
     }
 
     pub fn update(&mut self, inp: &Input, cfg: &Config, rng: &mut Rng, out: &mut Vec<Action>) {
-        // Timer duerfen grosse Schritte machen (Plattform weckt im Stillstand selten auf),
-        // die Physik begrenzt ihren Schritt selbst auf 0,1 s.
+        // Timers may take large steps (the platform rarely wakes up when idle);
+        // physics limits its own step to 0.1 s.
         let dt = inp.dt.clamp(0.0, 5.0);
         let pp = Pet::phys_params(cfg);
         self.timer -= dt;
@@ -326,13 +326,13 @@ impl Pet {
                 if self.body.throw_speed() > 200.0 * cfg.scale {
                     out.push(Action::Stat(StatKind::Thrown));
                 }
-                // Fall-Animation ist eine Seitenansicht: in Flugrichtung schauen.
+                // The fall animation is a side view: face the direction of flight.
                 if self.body.vx.abs() > 50.0 * cfg.scale {
                     self.facing = if self.body.vx > 0.0 { 1 } else { -1 };
                 }
                 self.set(State::Fall, 0.0);
             }
-            // Einzelner Klick = Streicheln. Erst schnelles Dauerklicken provoziert (poke).
+            // A single click = petting. Only rapid repeated clicking provokes (poke).
             MouseEvent::Click => self.click(inp, cfg, out),
             MouseEvent::Stroke if m.pet && self.state != State::Held => self.pet_me(inp, cfg, out),
             MouseEvent::RightClick { x, y } if m.context_menu => out.push(Action::OpenMenu { x, y }),
@@ -362,8 +362,8 @@ impl Pet {
         self.set(State::Petted, 1.5);
     }
 
-    /// Klick aufs Tier: zaehlt Klicks in einem Fenster von `POKE_WINDOW` Sekunden. Wenige Klicks =
-    /// Streicheln (falls an), ab 3 schnellen Klicks genervt, ab `bite_after_pokes` beisst es.
+    /// Click on the pet: counts clicks within a window of `POKE_WINDOW` seconds. Few clicks =
+    /// petting (if enabled), annoyed from 3 rapid clicks, bites from `bite_after_pokes`.
     fn click(&mut self, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
         if self.state == State::Held {
             return;
@@ -410,7 +410,7 @@ impl Pet {
         }
     }
 
-    /// Automatische Uebergaenge: Schlafen, Tippen, andere Tiere, Focus.
+    /// Automatic transitions: sleeping, typing, other pets, focus.
     fn triggers(&mut self, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
         let b = &cfg.behavior;
         let calm = matches!(self.state, State::Idle | State::Walk | State::Sit | State::Watch | State::Play)
@@ -450,7 +450,7 @@ impl Pet {
         }
     }
 
-    /// Geschwindigkeit setzen, Timer-Ablauf behandeln.
+    /// Set speed, handle timer expiry.
     fn think(&mut self, inp: &Input, cfg: &Config, rng: &mut Rng, out: &mut Vec<Action>) {
         let speed = self.speed(cfg);
         let s = cfg.scale;
@@ -542,7 +542,7 @@ impl Pet {
         }
     }
 
-    /// Gewichtete Zufallsauswahl der naechsten Eigenaktion, Schalter respektiert.
+    /// Weighted random pick of the next self-action, respecting the switches.
     fn choose_next(&mut self, inp: &Input, cfg: &Config, rng: &mut Rng, out: &mut Vec<Action>) {
         let w = &cfg.weights;
         let b = &cfg.behavior;
@@ -575,7 +575,7 @@ impl Pet {
                     self.facing = -self.facing;
                 }
                 if let State::DragWindow { window } = p {
-                    // vom Fenster weg laufen und es mitziehen
+                    // walk away from the window and drag it along
                     let wall = inp.segments.iter().find(|s| s.owner == Owner::Window(window) && s.kind == SegKind::Wall);
                     if let Some(wl) = wall {
                         self.facing = if wl.x > self.body.x { -1 } else { 1 };
@@ -597,7 +597,7 @@ impl Pet {
         }
     }
 
-    /// Steht auf einer Fensterkante oder der Taskleiste (nicht auf dem Bildschirmboden).
+    /// Stands on a window edge or the taskbar (not on the screen floor).
     fn on_window_or_taskbar(&self, inp: &Input) -> bool {
         let Contact::Floor { seg, .. } = self.body.contact else { return false };
         inp.segments
@@ -670,7 +670,7 @@ impl Pet {
                     }
                 }
                 Contact::Wall { .. } if dir < 0 => {
-                    // oben angekommen
+                    // reached the top
                     let wall = segs.iter().find(|s| Some(s.id) == self.body.contact_seg()).copied();
                     match wall.and_then(|w| physics::top_of_wall(segs, &w, cfg.movement.ceiling, pp)) {
                         Some(t) => {
@@ -686,7 +686,7 @@ impl Pet {
                     }
                 }
                 Contact::Wall { .. } => {
-                    // unten angekommen: Boden suchen
+                    // reached the bottom: look for the floor
                     let (x, y) = (self.body.x, self.body.y);
                     let floor = segs.iter().find(|s| {
                         s.kind == SegKind::Floor
@@ -723,8 +723,8 @@ impl Pet {
         }
     }
 
-    /// Darf das Tier gerade Abdruecke/Partikel hinterlassen (Schalter an, kein Fokus, laeuft am Boden)?
-    /// Die Plattform fragt das fuer Kontakt-Frames ab.
+    /// May the pet currently leave footprints/particles (switch on, no focus, walking on the floor)?
+    /// The platform queries this for contact frames.
     pub fn prints_allowed(&self, cfg: &Config, focus: bool) -> bool {
         cfg.chaos.footprints && !focus && self.body.on_ground() && self.state != State::Held && self.body.vx != 0.0
     }
@@ -929,7 +929,7 @@ mod tests {
         s.frame(0.0, false, Some(MouseEvent::Click), false, &[]);
         assert_eq!(s.pet.state, State::Petted);
         assert!(s.has(|a| *a == Action::Stat(StatKind::Petted)));
-        // langsames Streicheln (alle 1,2 s) fuehrt nie zum Biss
+        // slow petting (every 1.2 s) never leads to a bite
         for _ in 0..12 {
             s.run(1.2, false);
             s.frame(0.0, false, Some(MouseEvent::Click), false, &[]);
@@ -1072,7 +1072,7 @@ mod tests {
         cfg.mouse.steal_cursor = false;
         cfg.chaos.drag_windows = true;
         let mut s = Sim::new(cfg, 14);
-        // Fenster, dessen linke Kante bis zum Boden reicht, direkt neben dem Tier
+        // Window whose left edge reaches the floor, right next to the pet
         s.segs.push(Segment { id: 50, kind: SegKind::Wall, owner: Owner::Window(0xABC), x: 950.0, y: 600.0, len: H - 600.0 });
         s.segs.push(Segment { id: 51, kind: SegKind::Floor, owner: Owner::Window(0xABC), x: 950.0, y: 600.0, len: 400.0 });
         s.run(30.0, false);
@@ -1115,17 +1115,17 @@ mod tests {
     fn watches_only_on_window_or_taskbar() {
         let mut cfg = Config::default();
         cfg.weights = Weights { idle: 1, walk: 0, sit: 0, play: 0, chase: 0, prank: 0, watch: 100 };
-        // Bildschirmboden: nie
+        // Screen floor: never
         let mut s = Sim::new(cfg.clone(), 8);
         s.run(120.0, false);
         assert!(!s.visited(|st| *st == State::Watch));
-        // Taskleiste: ja, mit Rueckansicht
+        // Taskbar: yes, with back view
         let mut s = Sim::new(cfg.clone(), 8);
         s.segs.push(Segment { id: 9, kind: SegKind::Floor, owner: Owner::Taskbar, x: 0.0, y: H - 40.0, len: W });
         s.run(120.0, false);
         assert!(s.visited(|st| *st == State::Watch));
         assert!(s.has(|a| *a == Action::SetAnim(Anim::Watch)));
-        // Schalter Eigenbeschaeftigung aus: nie
+        // Self-play switch off: never
         cfg.behavior.self_play = false;
         let mut s = Sim::new(cfg, 8);
         s.segs.push(Segment { id: 9, kind: SegKind::Floor, owner: Owner::Taskbar, x: 0.0, y: H - 40.0, len: W });

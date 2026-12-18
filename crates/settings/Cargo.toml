@@ -13,7 +13,7 @@ path = "src/main.rs"
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
 companion-core = { path = "../core" }
-# Steckt ohnehin in gpui, nur PNG-Dekoder (Tierbilder werden per CPU pixelig hochskaliert)
+# Already part of gpui; PNG decoder only (pet images are upscaled pixelated on the CPU)
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Time"] }
 

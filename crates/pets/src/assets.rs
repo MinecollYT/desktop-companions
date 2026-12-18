@@ -1,4 +1,4 @@
-//! Asset-Zugriff: eingebettete Dateien (build.rs) fuer den Standard, Mod-Ordner von Platte.
+//! Asset access: embedded files (build.rs) for the defaults, mod folders from disk.
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -14,15 +14,15 @@ pub fn embedded(rel: &str) -> Option<&'static [u8]> {
     EMBEDDED.iter().find(|(n, _)| *n == rel).map(|(_, b)| *b)
 }
 
-/// Datei relativ zu `base` (Mod-Ordner) oder zum eingebetteten Asset-Ordner.
-/// Ohne Treffer wird `.wav` statt `.ogg` probiert (eingebaute Sounds sind WAV).
+/// File relative to `base` (mod folder) or to the embedded asset folder.
+/// Without a match `.wav` is tried instead of `.ogg` (built-in sounds are WAV).
 pub fn load(base: Option<&Path>, rel: &str) -> Option<Cow<'static, [u8]>> {
     let alt = rel.strip_suffix(".ogg").map(|s| format!("{s}.wav"));
     let tries = std::iter::once(rel).chain(alt.as_deref());
     for r in tries {
         let hit = match base {
             Some(dir) => {
-                // Pfade aus Mods duerfen nicht aus dem Mod-Ordner heraus zeigen.
+                // Paths from mods must not point out of the mod folder.
                 if Path::new(r).components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::Prefix(_) | std::path::Component::RootDir)) {
                     None
                 } else {
@@ -38,8 +38,8 @@ pub fn load(base: Option<&Path>, rel: &str) -> Option<Cow<'static, [u8]>> {
     None
 }
 
-/// Sprite-Sheet eines Tiers. Reihenfolge: `sheet` aus der Definition, dann das eingebaute
-/// Sheet gleicher ID, dann das der Ente.
+/// Sprite sheet of a pet. Order: `sheet` from the definition, then the built-in
+/// sheet with the same ID, then the duck's.
 pub fn animal_sheet(def: &AnimalDef) -> Sheet {
     let fs = def.frame_size.max(1);
     let from = |base: Option<&Path>, rel: &str| load(base, rel).and_then(|b| Image::from_png(&b));
@@ -64,10 +64,10 @@ mod tests {
         let c = Catalog::builtin();
         for a in &c.animals {
             let s = animal_sheet(a);
-            assert_ne!(s.get(0, 0), 0xFFFF00FF, "{} ohne Bild", a.id);
+            assert_ne!(s.get(0, 0), 0xFFFF00FF, "{} has no image", a.id);
             assert!((0..s.h).any(|y| (0..s.w).any(|x| s.get(x, y) >> 24 != 0)), "{} leer", a.id);
-            // palettiert: deutlich unter 4 Byte pro Pixel
-            assert!(s.pixel_bytes() < (s.w * s.h * 2) as usize, "{} nicht palettiert", a.id);
+            // paletted: well below 4 bytes per pixel
+            assert!(s.pixel_bytes() < (s.w * s.h * 2) as usize, "{} not paletted", a.id);
         }
     }
 

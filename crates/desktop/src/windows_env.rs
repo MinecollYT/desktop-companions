@@ -1,4 +1,4 @@
-//! Fremde Fenster: aufzaehlen, als Flaechen auswerten, beobachten, verschieben.
+//! Foreign windows: enumerate, evaluate as surfaces, watch, move.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -26,7 +26,7 @@ use crate::{Rect, Surfaces, WindowId, compute_surfaces};
 #[derive(Clone, Debug)]
 pub struct WindowInfo {
     pub id: WindowId,
-    /// Sichtbarer Rahmen (DWMWA_EXTENDED_FRAME_BOUNDS, ohne unsichtbare Resize-Raender).
+    /// Visible frame (DWMWA_EXTENDED_FRAME_BOUNDS, without invisible resize borders).
     pub rect: Rect,
     pub class: String,
     pub maximized: bool,
@@ -73,7 +73,7 @@ fn frame_rect(h: HWND) -> Option<Rect> {
     ok.then(|| rect(r))
 }
 
-/// Sichtbarer Rahmen eines Fensters (z. B. um nach `move_window` nachzuziehen).
+/// Visible frame of a window (e.g. to follow up after `move_window`).
 pub fn window_rect(id: WindowId) -> Option<Rect> {
     frame_rect(hwnd(id))
 }
@@ -88,9 +88,9 @@ fn window_pid(h: HWND) -> u32 {
     pid
 }
 
-/// Sichtbare Top-Level-Fenster anderer Programme, **oberstes zuerst**.
-/// Ohne: eigene Prozessfenster, unsichtbare, minimierte, gecloakte (andere virtuelle
-/// Desktops, UWP im Hintergrund), klick-durchlaessige Overlays, Tool-Fenster, Shell/Desktop.
+/// Visible top-level windows of other programs, **topmost first**.
+/// Excluded: own process windows, invisible, minimized, cloaked (other virtual
+/// desktops, background UWP), click-through overlays, tool windows, shell/desktop.
 pub fn visible_windows() -> Vec<WindowInfo> {
     unsafe extern "system" fn cb(h: HWND, lp: LPARAM) -> BOOL {
         let st = unsafe { &mut *(lp.0 as *mut (u32, Vec<WindowInfo>)) };
@@ -134,8 +134,8 @@ pub fn visible_windows() -> Vec<WindowInfo> {
     st.1
 }
 
-/// Liest Monitore und Fenster und berechnet alle Flaechen (Verdeckung beruecksichtigt).
-/// `min_len`: kuerzere Stuecke fallen weg (z. B. Tierbreite).
+/// Reads monitors and windows and computes all surfaces (occlusion taken into account).
+/// `min_len`: shorter pieces are dropped (e.g. pet width).
 pub fn scan_surfaces(min_len: i32) -> Surfaces {
     let work: Vec<_> = monitors().into_iter().map(|m| (m.id, m.work)).collect();
     let wins: Vec<_> = visible_windows()
@@ -146,7 +146,7 @@ pub fn scan_surfaces(min_len: i32) -> Surfaces {
 }
 
 // ---------------------------------------------------------------------------
-// Beobachten per WinEvent-Hook (kein Polling).
+// Watching via WinEvent hook (no polling).
 
 static DIRTY: AtomicBool = AtomicBool::new(true);
 
@@ -159,7 +159,7 @@ unsafe extern "system" fn win_event(
     _thread: u32,
     _time: u32,
 ) {
-    // Nur ganze Fenster; Cursor/Caret/Controls feuern LOCATIONCHANGE sonst dauernd.
+    // Whole windows only; cursor/caret/controls would fire LOCATIONCHANGE constantly otherwise.
     if h.0.is_null() || id_object != OBJID_WINDOW.0 || id_child != CHILDID_SELF as i32 {
         return;
     }
@@ -167,8 +167,8 @@ unsafe extern "system" fn win_event(
         || event == EVENT_OBJECT_SHOW
         || event == EVENT_OBJECT_HIDE
     {
-        // Nur Top-Level, und nur Fenster, die `visible_windows` auch liefern wuerde.
-        // Tool-Fenster/Overlays (z. B. Qt-Tooltips) feuern sonst ~10x pro Sekunde.
+        // Top-level only, and only windows that `visible_windows` would also return.
+        // Tool windows/overlays (e.g. Qt tooltips) otherwise fire ~10x per second.
         unsafe {
             if GetAncestor(h, GA_ROOT) != h {
                 return;
@@ -185,10 +185,10 @@ unsafe extern "system" fn win_event(
     DIRTY.store(true, Ordering::Relaxed);
 }
 
-/// Setzt ein Dirty-Flag, sobald sich Fenster bewegen, erscheinen, verschwinden, den
-/// Fokus wechseln oder minimiert/wiederhergestellt werden. Out-of-context-Hook:
-/// Der Thread, der `install` aufruft, braucht eine Nachrichtenschleife.
-/// Beim Drop werden die Hooks entfernt.
+/// Sets a dirty flag as soon as windows move, appear, disappear, change
+/// focus or get minimized/restored. Out-of-context hook:
+/// the thread that calls `install` needs a message loop.
+/// The hooks are removed on drop.
 pub struct SurfaceWatcher {
     hooks: Vec<HWINEVENTHOOK>,
 }
@@ -221,12 +221,12 @@ impl SurfaceWatcher {
         Self { hooks }
     }
 
-    /// `true`, wenn seit dem letzten Aufruf etwas passiert ist (setzt zurueck).
+    /// `true` if something happened since the last call (resets).
     pub fn take_dirty(&self) -> bool {
         DIRTY.swap(false, Ordering::Relaxed)
     }
 
-    /// Erzwingt Neuberechnung (z. B. nach Anzeigeaenderung).
+    /// Forces a recompute (e.g. after a display change).
     pub fn mark_dirty(&self) {
         DIRTY.store(true, Ordering::Relaxed);
     }
@@ -247,22 +247,22 @@ impl Drop for SurfaceWatcher {
 }
 
 // ---------------------------------------------------------------------------
-// Fremde Fenster verschieben.
+// Moving foreign windows.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MoveError {
-    /// Gibt es nicht mehr, unsichtbar oder minimiert.
+    /// No longer exists, invisible or minimized.
     Gone,
-    /// Eigenes Fenster, Kindfenster, Shell/Desktop, Tool-/Popup-Fenster ohne Rahmen.
+    /// Own window, child window, shell/desktop, tool/popup window without frame.
     NotAllowed,
     Maximized,
-    /// SetWindowPos fehlgeschlagen (z. B. Zielprozess laeuft als Admin, UIPI).
+    /// SetWindowPos failed (e.g. target process runs as admin, UIPI).
     Failed,
 }
 
-/// Verschiebt ein fremdes normales Top-Level-Fenster um `dx`/`dy` Pixel.
-/// Asynchron (SWP_ASYNCWINDOWPOS), blockiert also nicht bei haengenden Programmen;
-/// aktiviert nichts, aendert keine Z-Reihenfolge.
+/// Moves a foreign normal top-level window by `dx`/`dy` pixels.
+/// Asynchronous (SWP_ASYNCWINDOWPOS), so it does not block on hanging programs;
+/// activates nothing, does not change Z order.
 pub fn move_window(id: WindowId, dx: i32, dy: i32) -> Result<(), MoveError> {
     let h = hwnd(id);
     unsafe {

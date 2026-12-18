@@ -1,12 +1,12 @@
-//! Zustand des Tierprozesses: Tiere, Popups, Zeitplanung, Config/Save, Aktionen.
+//! State of the pet process: pets, popups, scheduling, config/save, actions.
 //!
-//! Zeitplanung (alles Timer am unsichtbaren Hauptfenster):
-//! - T_TICK: 33 ms, solange sich etwas bewegt; sonst seltener (naechster Animationsframe,
-//!   hoechstens alle 500 ms fuer Eingabe-/Esc-Erkennung).
-//! - T_POP: Sprechblasen-Ende.
-//! - T_FX: Fussspuren/Partikel (`fx`): 30 fps solange Partikel fliegen, sonst 5 Hz, ohne Effekte aus.
-//! - T_SCHED: One-Shot bis zum naechsten Wecker/Erinnerung/Geschenk/Fokus-Ende.
-//! - T_SAVE: Spielstand verzoegert speichern. T_RELOAD: Config nach Datei-Event neu laden.
+//! Scheduling (all timers on the invisible main window):
+//! - T_TICK: 33 ms while something moves; otherwise less often (next animation frame,
+//!   at most every 500 ms for input/Esc detection).
+//! - T_POP: speech bubble end.
+//! - T_FX: footprints/particles (`fx`): 30 fps while particles fly, otherwise 5 Hz, off without effects.
+//! - T_SCHED: one-shot until the next alarm/reminder/gift/focus end.
+//! - T_SAVE: delayed save of the game state. T_RELOAD: reload config after a file event.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -50,14 +50,14 @@ pub fn unix_now() -> f64 {
 }
 
 struct Drag {
-    /// Cursor minus Fusspunkt beim Greifen.
+    /// Cursor minus foot point when grabbing.
     off: (i32, i32),
     start: (i32, i32),
     moved: bool,
 }
 
-/// Accessoire mit Bild je Ansicht (Front, Seite, Ruecken). `None` = in der Ansicht unsichtbar.
-/// Bild, Pivot, hinter dem Tier.
+/// Accessory with an image per view (front, side, back). `None` = invisible in that view.
+/// Image, pivot, behind the pet.
 type ViewImg = Option<(Rc<Image>, [i32; 2], bool)>;
 
 struct ItemLayer {
@@ -90,49 +90,49 @@ pub struct PetRt {
     hidden: bool,
     move_acc: f32,
     last_tile: Option<(i32, i32)>,
-    /// Abdruck-Satz der Tierart.
+    /// Footprint set of the species.
     foot: Rc<FootFx>,
-    /// 0 = linker, 1 = rechter Fuss als naechstes.
+    /// 0 = left, 1 = right foot next.
     foot_side: u8,
     foot_var: usize,
     trail_var: usize,
-    /// Zuletzt gesehener Animationsframe (Kontakt-Frames erkennen).
+    /// Last seen animation frame (to detect contact frames).
     last_frame: Option<(Anim, u32)>,
-    /// Eigener Zufall pro Tier (Entscheidungen nicht im Gleichtakt).
+    /// Own RNG per pet (decisions not in lockstep).
     rng: Rng,
-    /// Eigene Geschwindigkeits-Abweichung (+-8 %).
+    /// Own speed deviation (+-8 %).
     speed_jit: f32,
-    /// Zufaellige Phase der Animation, neu bei jedem Animationswechsel.
+    /// Random animation phase, new on every animation change.
     phase: f32,
     phase_anim: companion_core::Anim,
     last_state: Option<State>,
-    /// Tippen kommt pro Tier leicht verzoegert an (nicht alle im selben Frame).
+    /// Typing arrives slightly delayed per pet (not all in the same frame).
     typing_at: Option<Instant>,
-    /// Letztes eigenes Update (ruhende Tiere werden nicht jeden Tick gerechnet).
+    /// Last own update (resting pets are not computed every tick).
     last_tick: Instant,
-    /// Ruht das Tier, wird es erst ab hier wieder gerechnet (naechster Frame/Entscheidung, max 500 ms).
+    /// A resting pet is only computed again from here on (next frame/decision, max 500 ms).
     due: Instant,
 }
 
 impl PetRt {
-    /// Animationszeit mit eigener Phase (nur fuer Schleifen, damit Einmal-Animationen vorne beginnen).
+    /// Animation time with own phase (loops only, so one-shot animations start at the beginning).
     fn anim_t(&self, looped: bool) -> f32 {
         if looped { self.pet.anim_time + self.phase } else { self.pet.anim_time }
     }
 }
 
-/// Deko/Spielzeug auf dem Desktop (aus SaveState.decor), per Ziehen platzierbar.
+/// Decor/toy on the desktop (from SaveState.decor), placeable by dragging.
 struct Deco {
     item: String,
     toy: bool,
     img: Rc<Image>,
     win: Layered,
-    /// Fusspunkt (unten Mitte).
+    /// Foot point (bottom center).
     x: f32,
     y: f32,
     scale: u32,
     drag: Option<(i32, i32)>,
-    /// Ein Tier spielt gerade damit.
+    /// A pet is playing with it right now.
     played: bool,
 }
 
@@ -215,16 +215,16 @@ pub struct App {
     settings: Option<Child>,
     pub menu_cmds: Vec<Cmd>,
     pub menu_req: Option<MenuReq>,
-    /// Zustandswechsel-Log (nur mit DESKTOP_COMPANIONS_LOG=1), fuer Tests.
+    /// State change log (only with DESKTOP_COMPANIONS_LOG=1), for tests.
     state_log: Option<std::fs::File>,
     started: Instant,
     prof: Option<Prof>,
-    /// Gesammelte Fensterverschiebungen eines Ticks (BeginDeferWindowPos), null = sofort.
+    /// Window moves collected during one tick (BeginDeferWindowPos), null = immediate.
     defer: *mut core::ffi::c_void,
     pub upd: Updater,
 }
 
-/// Zeitmessung pro Phase (nur mit DESKTOP_COMPANIONS_PROF=1), alle 10 s eine Zeile in prof.log.
+/// Timing per phase (only with DESKTOP_COMPANIONS_PROF=1), one line in prof.log every 10 s.
 #[derive(Default)]
 struct Prof {
     ticks: u64,
@@ -283,12 +283,12 @@ fn is_moving_state(s: State) -> bool {
     )
 }
 
-/// Effektiver Pixel-Faktor auf einem Monitor (Config-Groesse mal DPI, ganzzahlig).
+/// Effective pixel factor on a monitor (config size times DPI, integer).
 fn eff_scale(cfg: &Config, dpi: u32) -> u32 {
     ((cfg.scale * dpi as f32 / 96.0).round() as u32).clamp(1, 32)
 }
 
-/// Zeitdaten einer Animation (ohne Anker; Kopie ohne Allokation im Frame-Pfad).
+/// Timing data of an animation (without anchors; copy without allocation in the frame path).
 #[derive(Clone, Copy)]
 struct AnimInfo {
     frames: u32,
@@ -418,7 +418,7 @@ impl App {
         self.wake();
     }
 
-    /// Neue Config uebernehmen: Sprache, Katalog, Tiere abgleichen, Autostart.
+    /// Apply a new config: language, catalog, reconcile pets, autostart.
     fn apply_config(&mut self, cfg: Config, text: String, first: bool) {
         let lang = Lang::from_code(&cfg.language);
         let mods = paths::mods_dir();
@@ -469,21 +469,21 @@ impl App {
         }
     }
 
-    /// Nach Datei-Event: neu laden, wenn sich Config oder Spielstand wirklich geaendert haben.
+    /// After a file event: reload if config or save state really changed.
     pub fn reload_files(&mut self) {
         if let Ok(text) = std::fs::read_to_string(&self.cfg_path)
             && text != self.cfg_text
         {
             match Config::from_toml(&text) {
                 Ok(c) => self.apply_config(c, text, false),
-                Err(_) => self.cfg_text = text, // halb geschrieben/kaputt: alte Config behalten
+                Err(_) => self.cfg_text = text, // half written/broken: keep the old config
             }
         }
         if let Ok(text) = std::fs::read_to_string(&self.save_path)
             && text != self.save_text
             && let Ok(s) = SaveState::load(&self.save_path)
         {
-            // z. B. Einkauf in den Einstellungen
+            // e.g. purchase in the settings
             self.save = s;
             self.save_text = text;
             self.reconcile_pets();
@@ -491,16 +491,16 @@ impl App {
         }
     }
 
-    /// Config frisch von Platte lesen, nur den eigenen Teil uebernehmen (`f(frisch, eigene)`),
-    /// atomar schreiben (core: tmp + rename). So ueberschreibt der Tierprozess keine
-    /// Aenderungen der Einstellungen.
+    /// Read the config fresh from disk, apply only our own part (`f(fresh, own)`),
+    /// write atomically (core: tmp + rename). This way the pet process does not overwrite
+    /// changes made by the settings.
     fn save_config(&mut self, f: impl FnOnce(&mut Config, &Config)) {
         let mut fresh = Config::load(&self.cfg_path).unwrap_or_else(|_| self.cfg.clone());
         f(&mut fresh, &self.cfg);
         if fresh.save(&self.cfg_path).is_ok() {
             self.cfg_text = std::fs::read_to_string(&self.cfg_path).unwrap_or_default();
         }
-        // Laufzeitwerte der Erinnerungen behalten
+        // keep runtime values of the reminders
         let old = std::mem::take(&mut self.cfg.reminders);
         self.cfg = fresh;
         self.cfgs.clear();
@@ -511,7 +511,7 @@ impl App {
         }
     }
 
-    /// Focus Mode aus `cfg.focus.until_unix` uebernehmen (gesetzt von Einstellungen oder Menue).
+    /// Take over focus mode from `cfg.focus.until_unix` (set by the settings or the menu).
     fn sync_focus(&mut self) {
         let now = unix_now();
         match self.cfg.focus.until_unix {
@@ -548,7 +548,7 @@ impl App {
         cfgs.len() - 1
     }
 
-    // ------------------------------------------------------------------ Tiere
+    // ------------------------------------------------------------------ Pets
 
     fn sheet_for(&mut self, animal: &str) -> (Rc<Sheet>, String) {
         let id = if self.catalog.animal(animal).is_some() { animal.to_string() } else { self.catalog.animals.first().map(|a| a.id.clone()).unwrap_or_default() };
@@ -593,7 +593,7 @@ impl App {
         (x as f32, (w.top + w.height() / 3) as f32)
     }
 
-    /// Abdruck-Satz einer Tierart (Bilder, Partikel), einmal pro Art aufgeloest.
+    /// Footprint set of a species (images, particles), resolved once per species.
     fn foot_for(&mut self, id: &str) -> Rc<FootFx> {
         if let Some(f) = self.foots.get(id) {
             return f.clone();
@@ -616,7 +616,7 @@ impl App {
         f
     }
 
-    /// Laufende Tiere an `cfg.pets` angleichen (Position bleibt, wenn das Tier gleich bleibt).
+    /// Reconcile running pets with `cfg.pets` (position stays if the pet stays the same).
     fn reconcile_pets(&mut self) {
         let want: Vec<_> = self.cfg.pets.clone();
         self.pets.truncate(want.len());
@@ -641,7 +641,7 @@ impl App {
                 continue;
             }
             let (x, y) = self.spawn_pos(i, want.len());
-            // Eigener Seed aus Startzeit, Index und ID; gestaffelte Fallhoehe = versetzter Start
+            // Own seed from start time, index and ID; staggered fall height = staggered start
             let seed = self.rng.next_u64() ^ ((i as u64 + 1) << 32) ^ self.next_id as u64;
             let mut prng = Rng::new(seed);
             let speed_jit = prng.range_f32(0.92, 1.08);
@@ -692,10 +692,10 @@ impl App {
         self.wake();
     }
 
-    // ------------------------------------------------------------------ Deko/Spielzeug
+    // ------------------------------------------------------------------ Decor/toys
 
-    /// Besessenes Spielzeug/Deko auf den Desktop bringen (neu: auf den Boden des Hauptmonitors),
-    /// Fenster an `save.decor` angleichen.
+    /// Bring owned toys/decor onto the desktop (new ones: onto the floor of the main monitor),
+    /// Reconcile windows with `save.decor`.
     fn sync_decor(&mut self) {
         let mut changed = false;
         let owned: Vec<String> = self
@@ -720,7 +720,7 @@ impl App {
         if changed {
             self.save_later();
         }
-        // Fenster neu aufbauen, wenn sich die Liste geaendert hat
+        // rebuild windows when the list changed
         let same = self.decos.len() == self.save.decor.len()
             && self.decos.iter().zip(&self.save.decor).all(|(a, b)| a.item == b.item && a.x == b.x && a.y == b.y);
         if same {
@@ -757,7 +757,7 @@ impl App {
         self.decos.iter().position(|d| d.win.hwnd == h)
     }
 
-    /// Ziehen zum Platzieren. Spielzeug wegnehmen, mit dem ein Tier spielt = beleidigt.
+    /// Dragging to place. Taking away a toy a pet is playing with = offended.
     pub fn deco_mouse(&mut self, i: usize, msg: u32) {
         let (cx, cy) = desktop::cursor_pos();
         match msg {
@@ -792,7 +792,7 @@ impl App {
                 if msg == WM_LBUTTONUP {
                     unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture() };
                 }
-                // auf den naechsten Boden darunter fallen lassen
+                // drop onto the next floor below
                 let (x, y) = (self.decos[i].x, self.decos[i].y);
                 let floor = self
                     .segs
@@ -816,7 +816,7 @@ impl App {
         }
     }
 
-    /// Spielzeug wackelt, wenn ein Tier daneben spielt; das Tier schaut hin.
+    /// Toy wobbles when a pet plays next to it; the pet looks at it.
     fn animate_toys(&mut self) {
         let t = self.last_update.elapsed().as_secs_f32() + unix_now().fract() as f32;
         for k in 0..self.decos.len() {
@@ -872,7 +872,7 @@ impl App {
             Contact::Wall { side, .. } => Some(side),
             _ => None,
         };
-        // An der Wand: Bauch zur Wand (Seitenansicht ist nach rechts gezeichnet)
+        // At the wall: belly to the wall (side view is drawn facing right)
         let mirror = wall.map_or(p.pet.facing < 0, |side| side < 0);
         let flip = matches!(p.pet.body.contact, Contact::Ceiling { .. });
         let fs = sheet.fs as i32;
@@ -883,7 +883,7 @@ impl App {
         let bx = p.pet.body.x.round() as i32;
         let x = match wall {
             Some(side) => {
-                // vorderste belegte Spalte buendig an die Wandkante
+                // foremost occupied column flush with the wall edge
                 let (_, r) = sheet.content_x(row, 0);
                 let front = pad + r as i32 + 1;
                 if side > 0 { bx - front * si } else { bx - (cwc - front) * si }
@@ -913,9 +913,9 @@ impl App {
         p.drawn = Some(key);
     }
 
-    // ------------------------------------------------------------------ Takt
+    // ------------------------------------------------------------------ Tick
 
-    /// Bald einen Tick ausfuehren (z. B. nach Mausereignis oder Fensterbewegung).
+    /// Run a tick soon (e.g. after a mouse event or window movement).
     pub fn wake(&mut self) {
         self.set_tick(ACTIVE_MS);
     }
@@ -931,7 +931,7 @@ impl App {
         self.tick_ms = ms;
     }
 
-    /// Nach jeder Nachrichtenrunde: hat ein WinEvent-Hook Fensteraenderungen gemeldet?
+    /// After each message round: did a WinEvent hook report window changes?
     pub fn check_surfaces(&mut self) {
         if self.watcher.take_dirty() {
             self.on_surfaces_dirty();
@@ -985,8 +985,8 @@ impl App {
         self.defer = unsafe { BeginDeferWindowPos(self.pets.len() as i32) };
         for i in 0..self.pets.len() {
             {
-                // Ruhende Tiere (keine Bewegung, keine Maus) erst zum naechsten Animationsframe oder
-                // zur naechsten eigenen Entscheidung rechnen, nicht in jedem 30-fps-Tick.
+                // Compute resting pets (no movement, no mouse) only at the next animation frame or
+                // at their next own decision, not on every 30 fps tick.
                 let p = &self.pets[i];
                 if !all_due && now < p.due && !Self::pet_active(p, gravity) && p.typing_at.is_none_or(|t| t > now) {
                     continue;
@@ -1033,7 +1033,7 @@ impl App {
             }
             if p.last_state != Some(p.pet.state) {
                 p.last_state = Some(p.pet.state);
-                // Dauer pro Tier +-30 %, Halten/Fallen ausgenommen
+            // duration per pet +-30 %, hold/fall excluded
                 if !matches!(p.pet.state, State::Held | State::Fall) {
                     let k = p.rng.range_f32(0.7, 1.3);
                     p.pet.scale_timer(k);
@@ -1087,7 +1087,7 @@ impl App {
         true
     }
 
-    /// Fuss setzt auf (Kontakt-Frame der Laufanimation erreicht): Abdruck und Partikel.
+    /// Foot touches down (contact frame of the walk animation reached): print and particles.
     fn check_contact(&mut self, i: usize, focus: bool) {
         let p = &mut self.pets[i];
         let Some(def) = self.catalog.animal(&p.animal) else { return };
@@ -1117,7 +1117,7 @@ impl App {
         self.fx_soon();
     }
 
-    /// Neue Effekte: beim naechsten Effekt-Takt zeichnen (alle Schritte eines Ticks gebuendelt).
+    /// New effects: draw at the next effect tick (all steps of a tick bundled).
     fn fx_soon(&mut self) {
         if self.fx_ms != fx::FLY_MS {
             unsafe { SetTimer(self.main, T_FX, fx::FLY_MS, None) };
@@ -1125,7 +1125,7 @@ impl App {
         }
     }
 
-    /// Effekte jetzt zeichnen und den Effekt-Timer setzen (aus, wenn nichts mehr lebt).
+    /// Draw effects now and set the effect timer (off when nothing lives any more).
     pub fn fx_tick(&mut self) {
         let t0 = self.prof.is_some().then(Instant::now);
         let next = self.fx.update(&self.class);
@@ -1135,7 +1135,7 @@ impl App {
             pr.total += d;
         }
         if std::mem::take(&mut self.fx.raised) {
-            // Effekt-Fenster unter die Tiere legen (Partikel fliegen hinter dem Tier)
+            // put the effect windows below the pets (particles fly behind the pet)
             for p in &self.pets {
                 unsafe { SetWindowPos(p.win.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
             }
@@ -1153,7 +1153,7 @@ impl App {
         }
     }
 
-    /// Bewegt sich das Tier oder wartet eine Eingabe (dann jeden Tick rechnen)?
+    /// Is the pet moving or waiting for input (then compute every tick)?
     fn pet_active(p: &PetRt, gravity: bool) -> bool {
         let b = &p.pet.body;
         b.vx != 0.0
@@ -1164,8 +1164,8 @@ impl App {
             || !p.mouse.is_empty()
     }
 
-    /// Wartezeit eines ruhenden Tiers bis zum naechsten Animationsframe, eigener Entscheidung oder
-    /// verzoegertem Tippen (hoechstens STILL_MS).
+    /// Wait time of a resting pet until the next animation frame, own decision or
+    /// delayed typing (at most STILL_MS).
     fn pet_wait_ms(&self, i: usize) -> u32 {
         let p = &self.pets[i];
         let mut ms = STILL_MS;
@@ -1203,7 +1203,7 @@ impl App {
         ms.max(ACTIVE_MS)
     }
 
-    // ------------------------------------------------------------------ Aktionen
+    // ------------------------------------------------------------------ Actions
 
     fn do_action(&mut self, id: u32, a: Action) {
         let Some(i) = self.pet_index(id) else { return };
@@ -1291,7 +1291,7 @@ impl App {
         (x.clamp(wa.left, (wa.right - w).max(wa.left)), y.clamp(wa.top, (wa.bottom - h).max(wa.top)))
     }
 
-    /// Abdruck nach Strecke (Schleimspur oder Tiere ohne Kontakt-Frames).
+    /// Print by distance (slime trail or pets without contact frames).
     fn spawn_footprint(&mut self, i: usize, x: f32, y: f32, facing: i8) {
         let p = &mut self.pets[i];
         if p.hidden {
@@ -1327,7 +1327,7 @@ impl App {
         self.popups.push(Popup { win, kind });
     }
 
-    /// Sprechblase ueber einem Tier (oder Bildschirmmitte), verschwindet nach `secs` oder per Klick.
+    /// Speech bubble above a pet (or screen center), disappears after `secs` or on click.
     pub fn bubble(&mut self, i: Option<usize>, text: &str, secs: f64) {
         let s = self.pet_scale(i);
         let mut win = self.text_box(text, false, s).render(&self.class);
@@ -1379,7 +1379,7 @@ impl App {
         if self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift)) {
             return;
         }
-        // Geschenk erscheint neben einem Tier, das auf dem Boden steht (sonst spaeter erneut)
+        // Gift appears next to a pet standing on the floor (otherwise try again later)
         let ground: Vec<usize> = (0..self.pets.len()).filter(|&i| self.pets[i].pet.body.on_ground() && !self.pets[i].hidden).collect();
         if ground.is_empty() {
             return;
@@ -1446,7 +1446,7 @@ impl App {
         self.popups.iter().position(|p| p.win.hwnd == h)
     }
 
-    /// Klick auf Popup. Rueckgabe: Ereignis behandelt.
+    /// Click on a popup. Returns: event handled.
     pub fn popup_click(&mut self, idx: usize) {
         match self.popups[idx].kind {
             PopKind::Gift => self.open_gift(),
@@ -1466,7 +1466,7 @@ impl App {
         }
     }
 
-    /// Fades und Ablaufzeiten, danach naechsten Popup-Timer setzen.
+    /// Fades and expiry times, then set the next popup timer.
     pub fn on_popup_timer(&mut self) {
         let now = unix_now();
         self.popups.retain(|p| match p.kind {
@@ -1500,9 +1500,9 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Zeitplan
+    // ------------------------------------------------------------------ Schedule
 
-    /// Wecker, Erinnerungen, Geschenk, Fokus-Ende.
+    /// Alarm, reminders, gift, focus end.
     pub fn on_sched(&mut self) {
         let now = unix_now();
         let fired = timers::due_alarms(&mut self.cfg.alarms, now as i64);
@@ -1561,14 +1561,14 @@ impl App {
         let gift_shown = self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift));
         if !gift_shown {
             self.save.gift_ready(now as i64, &self.cfg.gifts);
-            // Ueberfaellig (kein Tier am Boden): in 3 s erneut versuchen
+            // Overdue (no pet on the floor): try again in 3 s
             next = next.min((self.save.next_gift_at as f64).max(now + 3.0));
         }
         let ms = ((next - now) * 1000.0).clamp(500.0, 6.0 * 3600.0 * 1000.0) as u32;
         unsafe { SetTimer(self.main, T_SCHED, ms, None) };
     }
 
-    // ------------------------------------------------------------------ Maus am Tier
+    // ------------------------------------------------------------------ Mouse on pet
 
     pub fn pet_mouse(&mut self, i: usize, msg: u32) {
         let (cx, cy) = desktop::cursor_pos();
@@ -1588,7 +1588,7 @@ impl App {
                         self.wake();
                     }
                 }
-                // Blosses Drueberfahren tut nichts: gestreichelt wird per Klick (MouseEvent::Click).
+                // Merely hovering does nothing: petting happens on click (MouseEvent::Click).
             }
             WM_LBUTTONUP => {
                 unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture() };
@@ -1619,7 +1619,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Menues
+    // ------------------------------------------------------------------ Menus
 
     fn t(&self, key: &'static str) -> String {
         tr(&self.i18n, self.lang, key).to_string()
@@ -1685,7 +1685,7 @@ impl App {
         }
     }
 
-    /// Baut das Menue (im Borrow), Anzeige passiert ausserhalb (modale Schleife).
+    /// Builds the menu (inside the borrow), display happens outside (modal loop).
     pub fn build_menu(&mut self, req: &MenuReq) -> HMENU {
         self.menu_cmds.clear();
         let m = unsafe { CreatePopupMenu() };
@@ -1783,7 +1783,7 @@ impl App {
         m
     }
 
-    /// Fuehrt einen Menuebefehl aus. `false` = Beenden.
+    /// Executes a menu command. `false` = quit.
     pub fn run_cmd(&mut self, id: usize) -> bool {
         let Some(cmd) = id.checked_sub(1000).and_then(|i| self.menu_cmds.get(i)).cloned() else { return true };
         match cmd {
@@ -1879,7 +1879,7 @@ impl App {
         unsafe { Shell_NotifyIconW(NIM_ADD, &self.tray) };
     }
 
-    /// Tray-Icon = App-Icon (Ressource 1, Groesse passend zur DPI des Systems).
+    /// Tray icon = app icon (resource 1, size matching the system DPI).
     fn update_tray_icon(&mut self) {
         if !self.tray.hIcon.is_null() {
             return;

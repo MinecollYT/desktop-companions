@@ -1,5 +1,5 @@
-//! Texte DE/EN aus TOML-Dateien. Verschachtelte Tabellen werden zu
-//! Punkt-Schluesseln ("menu.quit"). Fallback: gewaehlte Sprache -> EN -> Schluessel.
+//! DE/EN texts from TOML files. Nested tables become
+//! dotted keys ("menu.quit"). Fallback: selected language -> EN -> key.
 
 use crate::Error;
 use crate::mods::mod_dirs;
@@ -24,7 +24,7 @@ impl Lang {
         }
     }
 
-    /// Unbekannt = EN
+    /// Unknown = EN
     pub fn from_code(s: &str) -> Lang {
         if s.eq_ignore_ascii_case("de") { Lang::De } else { Lang::En }
     }
@@ -38,15 +38,15 @@ pub struct I18n {
 }
 
 impl I18n {
-    /// Eingebaute Texte + `<mods_dir>/<mod>/lang/<code>.toml`. Fehler in Mod-Dateien
-    /// werden als Warnungen gemeldet und uebersprungen.
+    /// Built-in texts + `<mods_dir>/<mod>/lang/<code>.toml`. Errors in mod files
+    /// are reported as warnings and skipped.
     pub fn load(lang: Lang, mods_dir: Option<&Path>) -> (I18n, Vec<String>) {
         let mut warn = Vec::new();
         let mut en = HashMap::new();
-        flatten_into(&mut en, BUILTIN_EN).expect("builtin en.toml kaputt");
+        flatten_into(&mut en, BUILTIN_EN).expect("builtin en.toml is broken");
         let mut main = HashMap::new();
         if lang == Lang::De {
-            flatten_into(&mut main, BUILTIN_DE).expect("builtin de.toml kaputt");
+            flatten_into(&mut main, BUILTIN_DE).expect("builtin de.toml is broken");
         }
         for dir in mod_dirs(mods_dir) {
             load_file(&mut en, &dir.join("lang").join("en.toml"), &mut warn);
@@ -59,7 +59,7 @@ impl I18n {
         (i, warn)
     }
 
-    /// Fuer Tests: direkt aus Strings.
+    /// For tests: directly from strings.
     pub fn from_strs(main: &str, en: &str) -> Result<I18n, Error> {
         let mut i = I18n::default();
         flatten_into(&mut i.main, main)?;
@@ -72,7 +72,7 @@ impl I18n {
         self.main.get(key).or_else(|| self.en.get(key)).map_or(key, String::as_str)
     }
 
-    /// Platzhalter `{name}` ersetzen.
+    /// Replace the `{name}` placeholder.
     pub fn fmt(&self, key: &str, args: &[(&str, &str)]) -> String {
         let mut s = self.get(key).to_string();
         for (k, v) in args {
@@ -81,7 +81,7 @@ impl I18n {
         s
     }
 
-    /// Notizzettel-Spruch per Zufallszahl (aus Action::SpawnNote).
+    /// Sticky-note text picked by a random number (from Action::SpawnNote).
     pub fn note(&self, seed: u32) -> &str {
         if self.notes.is_empty() {
             return "";
@@ -89,7 +89,7 @@ impl I18n {
         self.get(&self.notes[seed as usize % self.notes.len()])
     }
 
-    /// Sprueche der gewaehlten Sprache, sonst EN.
+    /// Texts of the selected language, otherwise EN.
     fn collect_notes(&mut self) {
         let pick = |m: &HashMap<String, String>| {
             let mut k: Vec<String> = m.keys().filter(|k| k.starts_with("notes.")).cloned().collect();
@@ -175,9 +175,9 @@ mod tests {
             keys.extend(c.achievements.iter().map(|x| format!("{}_desc", x.name_key)));
             keys.extend(crate::mods::Rarity::ALL.iter().map(|r| r.key().to_string()));
             for k in keys {
-                assert_ne!(i.get(&k), k, "{lang:?}: {k} fehlt");
+                assert_ne!(i.get(&k), k, "{lang:?}: {k} missing");
                 if lang == Lang::De {
-                    assert!(i.main.contains_key(&k), "DE: {k} fehlt (nur EN-Fallback)");
+                    assert!(i.main.contains_key(&k), "DE: {k} missing (EN fallback only)");
                 }
             }
             assert!(!i.note(0).is_empty());
@@ -192,7 +192,7 @@ mod tests {
         flatten_into(&mut en, BUILTIN_EN).unwrap();
         let mut missing: Vec<_> = en.keys().filter(|k| !de.contains_key(*k)).collect();
         missing.extend(de.keys().filter(|k| !en.contains_key(*k)));
-        // Notizzettel duerfen je Sprache unterschiedlich viele sein
+        // Sticky notes may differ in count per language
         missing.retain(|k| !k.starts_with("notes."));
         assert!(missing.is_empty(), "{missing:?}");
     }

@@ -1,15 +1,15 @@
-//! Bettet genau die Assets ein, die `crates/core/builtin/builtin.toml` referenziert,
-//! plus fest verdrahtete Dateien. Keine Mockups, Vorschauen oder Alt-PNGs in der Exe.
-//! Fehlt eine referenzierte `.ogg`, wird die gleichnamige `.wav` genommen.
+//! Embeds exactly the assets referenced by `crates/core/builtin/builtin.toml`,
+//! plus hard-wired files. No mockups, previews or old PNGs in the exe.
+//! If a referenced `.ogg` is missing, the `.wav` with the same name is used.
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::{env, fs};
 
-/// Im Code fest verdrahtet (kein Katalog-Feld).
+/// Hard-wired in code (no catalog field).
 const HARDWIRED: &[&str] = &["items/footprint.png"];
 
-/// Alle "...png"/"...ogg"/"...wav"-Strings aus dem TOML-Text.
+/// All "...png"/"...ogg"/"...wav" strings from the TOML text.
 fn referenced(toml: &str) -> Vec<String> {
     let mut out = Vec::new();
     for part in toml.split('"').skip(1).step_by(2) {
@@ -50,7 +50,7 @@ fn main() {
     src.push_str("];\n");
     fs::write(PathBuf::from(env::var("OUT_DIR").unwrap()).join("embedded.rs"), src).unwrap();
 
-    // App-Icon als Ressource 1 (Explorer, Tray per LoadImageW)
+    // App icon as resource 1 (Explorer, tray via LoadImageW)
     let rc = root.join("icon/app.rc");
     println!("cargo:rerun-if-changed={}", rc.display());
     embed_resource::compile(&rc, embed_resource::NONE).manifest_optional().unwrap();

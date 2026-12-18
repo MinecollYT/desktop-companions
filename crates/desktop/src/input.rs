@@ -1,4 +1,4 @@
-//! Inaktivitaet, grobe Tipp-Erkennung, Esc-Halten, Cursor. Kein Hook, kein Keylogger.
+//! Inactivity, rough typing detection, Esc hold, cursor. No hook, no keylogger.
 
 use std::time::{Duration, Instant};
 
@@ -19,20 +19,20 @@ fn last_input_tick() -> Option<u32> {
         .then_some(li.dwTime)
 }
 
-/// Millisekunden seit der letzten Eingabe (Maus oder Tastatur, systemweit).
+/// Milliseconds since the last input (mouse or keyboard, system-wide).
 pub fn idle_ms() -> u32 {
     last_input_tick().map_or(0, |t| unsafe { GetTickCount() }.wrapping_sub(t))
 }
 
-/// Cursorposition in physischen Pixeln.
+/// Cursor position in physical pixels.
 pub fn cursor_pos() -> (i32, i32) {
     let mut p = POINT::default();
     let _ = unsafe { GetCursorPos(&mut p) };
     (p.x, p.y)
 }
 
-/// Setzt den Cursor (fuer "Cursor klauen"). `false` bei Fehler, z. B. wenn ein
-/// Admin-Fenster den Fokus hat oder der Sperrbildschirm aktiv ist.
+/// Sets the cursor (for "steal cursor"). `false` on failure, e.g. when an
+/// admin window has focus or the lock screen is active.
 pub fn set_cursor_pos(x: i32, y: i32) -> bool {
     unsafe { SetCursorPos(x, y) }.is_ok()
 }
@@ -40,14 +40,14 @@ pub fn set_cursor_pos(x: i32, y: i32) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InputActivity {
     pub idle_ms: u32,
-    /// Seit dem letzten `poll` gab es Eingabe, aber die Maus stand still: vermutlich Tippen.
-    /// Grob: Klicks/Mausrad ohne Bewegung zaehlen auch.
+    /// There was input since the last `poll` but the mouse stood still: probably typing.
+    /// Rough: clicks/mouse wheel without movement count too.
     pub typing: bool,
-    /// Seit dem letzten `poll` hat sich die Maus bewegt.
+    /// The mouse moved since the last `poll`.
     pub mouse_moved: bool,
 }
 
-/// Pro Tick (oder seltener, z. B. alle 250 ms) `poll` aufrufen.
+/// Call `poll` once per tick (or less often, e.g. every 250 ms).
 #[derive(Debug, Default)]
 pub struct InputWatcher {
     last_tick: Option<u32>,
@@ -77,8 +77,8 @@ impl InputWatcher {
     }
 }
 
-/// Esc-gehalten-Erkennung. `tick` einmal pro Frame aufrufen, liefert die Haltedauer
-/// (0, wenn nicht gedrueckt). Ein GetAsyncKeyState-Aufruf pro Tick.
+/// Esc-held detection. Call `tick` once per frame, returns the hold duration
+/// (0 if not pressed). One GetAsyncKeyState call per tick.
 #[derive(Debug, Default)]
 pub struct EscHold {
     since: Option<Instant>,

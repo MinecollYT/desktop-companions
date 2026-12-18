@@ -1,9 +1,9 @@
-//! Wecker, Erinnerungen, Focus-Timer, Esc-Halten. Reine Zeitlogik,
-//! die Zeit kommt immer von aussen (Sekunden, f64 bzw. Unix-Sekunden).
+//! Alarms, reminders, focus timer, Esc hold. Pure time logic;
+//! time always comes from outside (seconds, f64 or Unix seconds).
 
 use serde::{Deserialize, Serialize};
 
-/// Wecker zu einem festen Zeitpunkt (Unix-Sekunden, lokale Umrechnung macht die App).
+/// Alarm at a fixed time (Unix seconds; the app does the local conversion).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Alarm {
@@ -19,7 +19,7 @@ impl Default for Alarm {
     }
 }
 
-/// Erinnerung alle N Minuten (z. B. "trink was").
+/// Reminder every N minutes (e.g. "drink something").
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Reminder {
@@ -38,8 +38,8 @@ impl Default for Reminder {
 
 const DAY: i64 = 86_400;
 
-/// Liefert die Indizes faelliger Wecker. Einmalige werden deaktiviert,
-/// taegliche auf den naechsten Tag nach `now` geschoben (Config danach speichern).
+/// Returns the indices of due alarms. One-shot alarms are disabled,
+/// daily ones are moved to the next day after `now` (save the config afterwards).
 pub fn due_alarms(alarms: &mut [Alarm], now_unix: i64) -> Vec<usize> {
     let mut fired = Vec::new();
     for (i, a) in alarms.iter_mut().enumerate() {
@@ -57,7 +57,7 @@ pub fn due_alarms(alarms: &mut [Alarm], now_unix: i64) -> Vec<usize> {
     fired
 }
 
-/// Liefert die Indizes faelliger Erinnerungen. Erster Aufruf startet die Intervalle.
+/// Returns the indices of due reminders. The first call starts the intervals.
 pub fn due_reminders(reminders: &mut [Reminder], now: f64) -> Vec<usize> {
     let mut fired = Vec::new();
     for (i, r) in reminders.iter_mut().enumerate() {
@@ -78,7 +78,7 @@ pub fn due_reminders(reminders: &mut [Reminder], now: f64) -> Vec<usize> {
     fired
 }
 
-/// Focus Mode: ruhig, keine Streiche, laeuft bis zum Ende oder Stopp.
+/// Focus Mode: quiet, no pranks, runs until the end or until stopped.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FocusTimer {
     ends_at: Option<f64>,
@@ -103,7 +103,7 @@ impl FocusTimer {
         self.ends_at.map_or(0.0, |e| (e - now).max(0.0))
     }
 
-    /// 0.0 bis 1.0
+    /// 0.0 to 1.0
     pub fn progress(&self, now: f64) -> f32 {
         if self.total <= 0.0 || self.ends_at.is_none() {
             return 0.0;
@@ -111,7 +111,7 @@ impl FocusTimer {
         (1.0 - self.remaining_secs(now) / self.total) as f32
     }
 
-    /// true genau einmal, wenn der Timer abgelaufen ist.
+    /// true exactly once when the timer has expired.
     pub fn tick(&mut self, now: f64) -> bool {
         match self.ends_at {
             Some(e) if now >= e => {
@@ -123,14 +123,14 @@ impl FocusTimer {
     }
 }
 
-/// Esc halten = Beenden.
+/// Hold Esc = quit.
 #[derive(Clone, Debug, Default)]
 pub struct EscHold {
     since: Option<f64>,
 }
 
 impl EscHold {
-    /// true, wenn lange genug gehalten wurde. `hold_secs <= 0` = Funktion aus.
+    /// true once held long enough. `hold_secs <= 0` = feature off.
     pub fn update(&mut self, now: f64, pressed: bool, hold_secs: f32) -> bool {
         if !pressed || hold_secs <= 0.0 {
             self.since = None;
@@ -140,7 +140,7 @@ impl EscHold {
         now - since >= hold_secs as f64
     }
 
-    /// Fortschritt 0..1 fuer eine Anzeige.
+    /// Progress 0..1 for a display.
     pub fn progress(&self, now: f64, hold_secs: f32) -> f32 {
         match self.since {
             Some(s) if hold_secs > 0.0 => (((now - s) / hold_secs as f64) as f32).clamp(0.0, 1.0),
@@ -164,7 +164,7 @@ mod tests {
         assert!(!a[0].enabled);
         assert_eq!(a[1].at_unix, 100 + DAY);
         assert!(due_alarms(&mut a, 200).is_empty());
-        // Rechner war 3 Tage aus: einmal feuern, dann in die Zukunft
+        // Computer was off for 3 days: fire once, then move to the future
         assert_eq!(due_alarms(&mut a, 100 + 3 * DAY + 5), vec![1]);
         assert_eq!(a[1].at_unix, 100 + 4 * DAY);
     }

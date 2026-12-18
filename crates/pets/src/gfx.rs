@@ -1,9 +1,9 @@
-//! Bilder: PNG laden, premultiplied BGRA, Frames aus Sheets, Accessoire-Layer
-//! compositen, nearest-neighbor skalieren. Plattformunabhaengig (testbar).
+//! Images: load PNG, premultiplied BGRA, frames from sheets, composite accessory layers,
+//! nearest-neighbor scaling. Platform independent (testable).
 
 use std::io::Cursor;
 
-/// Pixel als u32 = 0xAARRGGBB (im Speicher B, G, R, A), premultiplied.
+/// Pixel as u32 = 0xAARRGGBB (in memory B, G, R, A), premultiplied.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
     pub w: u32,
@@ -18,7 +18,7 @@ pub fn premul(r: u8, g: u8, b: u8, a: u8) -> u32 {
     (a32 << 24) | (m(r) << 16) | (m(g) << 8) | m(b)
 }
 
-/// Quelle ueber Ziel (beide premultiplied).
+/// Source over destination (both premultiplied).
 #[inline]
 pub fn over(dst: u32, src: u32) -> u32 {
     let sa = src >> 24;
@@ -46,7 +46,7 @@ impl Image {
         self.px[(y * self.w + x) as usize]
     }
 
-    /// PNG (beliebiger Farbtyp, 8/16 Bit) nach premultiplied BGRA.
+    /// PNG (any color type, 8/16 bit) to premultiplied BGRA.
     pub fn from_png(bytes: &[u8]) -> Option<Image> {
         let mut dec = png::Decoder::new(Cursor::new(bytes));
         dec.set_transformations(png::Transformations::normalize_to_color8());
@@ -63,7 +63,7 @@ impl Image {
             png::ColorType::GrayscaleAlpha => 2,
             png::ColorType::Rgb => 3,
             png::ColorType::Rgba => 4,
-            png::ColorType::Indexed => return None, // durch EXPAND nicht moeglich
+            png::ColorType::Indexed => return None, // impossible because of EXPAND
         };
         for y in 0..h as usize {
             let row = &data[y * stride..y * stride + w as usize * bpp];
@@ -79,7 +79,7 @@ impl Image {
         Some(Image { w, h, px })
     }
 
-    /// Leere (transparente) Zeilen unten in einem Ausschnitt.
+    /// Empty (transparent) rows at the bottom of a section.
     pub fn empty_rows_bottom(&self, x0: u32, y0: u32, w: u32, h: u32) -> u32 {
         let mut n = 0;
         for y in (y0..y0 + h).rev() {
@@ -92,25 +92,25 @@ impl Image {
     }
 }
 
-/// Pixelspeicher eines Sheets: palettiert (1 Byte pro Pixel) bei hoechstens 256 Farben.
+/// Pixel storage of a sheet: paletted (1 byte per pixel) with at most 256 colors.
 #[derive(Clone, Debug)]
 enum Pix {
     Pal { idx: Vec<u8>, pal: Vec<u32> },
     Full(Vec<u32>),
 }
 
-/// Sprite-Sheet: Zeile = Animation, Spalte = Frame, Frames quadratisch (`fs`).
+/// Sprite sheet: row = animation, column = frame, square frames (`fs`).
 #[derive(Clone, Debug)]
 pub struct Sheet {
     pub w: u32,
     pub h: u32,
     pix: Pix,
     pub fs: u32,
-    /// Leere Pixelzeilen unter den Fuessen (aus Idle-Frame 0).
+    /// Empty pixel rows below the feet (from idle frame 0).
     pub foot: u32,
-    /// Frames pro Zeile bis zum ersten leeren Feld (0 = Zeile leer).
+    /// Frames per row up to the first empty cell (0 = row empty).
     used: Vec<u32>,
-    /// Pro Frame (Zeile * cols + Spalte): linke und rechte belegte Spalte im Frame.
+    /// Per frame (row * cols + column): left and right occupied column in the frame.
     bbox: Vec<(u8, u8)>,
 }
 
@@ -159,7 +159,7 @@ impl Sheet {
         }
     }
 
-    /// Bytes fuer die Pixel (fuer Tests/Messung).
+    /// Bytes for the pixels (for tests/measurement).
     #[cfg(test)]
     pub fn pixel_bytes(&self) -> usize {
         match &self.pix {
@@ -176,7 +176,7 @@ impl Sheet {
         self.h / self.fs
     }
 
-    /// Tatsaechlich vorhandene Frames einer Zeile (fehlende Zeile = Fallback auf Zeile 0, 1 Frame).
+    /// Frames actually present in a row (missing row = fallback to row 0, 1 frame).
     pub fn frames_in(&self, row: u32, wanted: u32) -> (u32, u32) {
         match self.used.get(row as usize) {
             Some(&n) if n > 0 => (row, wanted.clamp(1, n)),
@@ -184,7 +184,7 @@ impl Sheet {
         }
     }
 
-    /// Linke/rechte belegte Spalte eines Frames (unverspiegelt).
+    /// Left/right occupied column of a frame (unmirrored).
     pub fn content_x(&self, row: u32, col: u32) -> (u32, u32) {
         let (l, r) = self.bbox.get((row * self.cols() + col) as usize).copied().unwrap_or((0, (self.fs - 1) as u8));
         (l as u32, r as u32)
@@ -196,18 +196,18 @@ impl Sheet {
     }
 }
 
-/// Accessoire-Bild plus Pivot (Punkt, der auf den Anker des Tiers kommt).
+/// Accessory image plus pivot (point that lands on the pet's anchor).
 #[derive(Clone, Debug)]
 pub struct Layer<'a> {
     pub img: &'a Image,
     pub pivot: [i32; 2],
-    /// Anker im Frame (unverspiegelt).
+    /// Anchor in the frame (unmirrored).
     pub anchor: [i32; 2],
-    /// Hinter dem Tier zeichnen (Aura, Umhang seitlich).
+    /// Draw behind the pet (aura, side view cape).
     pub behind: bool,
 }
 
-/// Rand um den Frame im Canvas (Platz fuer Huete, Auren).
+/// Margin around the frame in the canvas (room for hats, auras).
 pub fn pad(fs: u32) -> u32 {
     fs / 4
 }
@@ -216,8 +216,8 @@ pub fn canvas_size(fs: u32) -> u32 {
     fs + 2 * pad(fs)
 }
 
-/// Frame (row, col) plus Layer in `canvas` (Groesse `canvas_size`) zeichnen.
-/// `mirror` = horizontal spiegeln (Blick nach links), `flip` = kopfueber (Decke).
+/// Draw frame (row, col) plus layers into `canvas` (size `canvas_size`).
+/// `mirror` = flip horizontally (looking left), `flip` = upside down (ceiling).
 pub fn compose(sheet: &Sheet, row: u32, col: u32, layers: &[Layer], mirror: bool, flip: bool, canvas: &mut Image) {
     let fs = sheet.fs as i32;
     let p = pad(sheet.fs) as i32;
@@ -225,7 +225,7 @@ pub fn compose(sheet: &Sheet, row: u32, col: u32, layers: &[Layer], mirror: bool
     canvas.px.fill(0);
     let (sx0, sy0) = ((col * sheet.fs) as i32, (row * sheet.fs) as i32);
     let put = |canvas: &mut Image, x: i32, y: i32, c: u32| {
-        // Spiegeln um die Canvas-Mitte, damit Layer mitgespiegelt werden
+        // Mirror around the canvas center so layers are mirrored too
         let x = if mirror { cw - 1 - x } else { x };
         let y = if flip { cw - 1 - y } else { y };
         if x >= 0 && y >= 0 && x < cw && y < cw && c >> 24 != 0 {
@@ -256,7 +256,7 @@ pub fn compose(sheet: &Sheet, row: u32, col: u32, layers: &[Layer], mirror: bool
     }
 }
 
-/// Nearest-neighbor, ganzzahlig. `dst` hat Breite `src.w * s`.
+/// Nearest-neighbor, integer. `dst` has width `src.w * s`.
 pub fn scale_into(src: &Image, s: u32, dst: &mut [u32]) {
     let s = s as usize;
     let w = src.w as usize * s;
@@ -312,7 +312,7 @@ mod tests {
     fn sheet_with(w: u32, h: u32, fs: u32, filled: &[(u32, u32)]) -> Sheet {
         let mut img = Image::new(w, h);
         for &(r, c) in filled {
-            // ein Pixel pro Frame, plus Fuss-Zeile frei
+            // one pixel per frame, plus free foot row
             img.px[((r * fs + 1) * w + c * fs + 1) as usize] = 0xFFFFFFFF;
         }
         Sheet::new(img, fs)
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn compose_with_layer_and_mirror() {
         let mut img = Image::new(4, 4);
-        img.px[0] = 0xFF0000FF; // oben links
+        img.px[0] = 0xFF0000FF; // top left
         let s = Sheet::new(img, 4);
         let hat = Image { w: 1, h: 1, px: vec![0xFFFF0000] };
         let layers = [Layer { img: &hat, pivot: [0, 0], anchor: [3, 0], behind: false }];
