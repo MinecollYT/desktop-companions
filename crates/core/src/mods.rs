@@ -141,6 +141,11 @@ pub const STANDARD_ANIMS: &[(&str, u32, u32, f32, bool)] = &[
     ("carry", 14, 4, 8.0, true),
     ("look", 15, 2, 3.0, true),
     ("watch", 16, 8, 2.0, true),
+    // Pastimes (self-play variants)
+    ("read", 17, 8, 3.0, true),
+    ("bounce", 18, 4, 8.0, true),
+    ("juggle", 19, 6, 8.0, true),
+    ("sneeze", 20, 6, 6.0, false),
 ];
 
 /// How the footprint trail is laid.
@@ -251,7 +256,8 @@ pub fn parse_color(s: &str) -> Option<[u8; 4]> {
 
 /// Animations appended after the original layout and their fallback, if a
 /// pet definition doesn't name them (old mods don't have the row in the sheet).
-pub const LATE_ANIMS: &[(&str, &str)] = &[("watch", "sit")];
+pub const LATE_ANIMS: &[(&str, &str)] =
+    &[("watch", "sit"), ("read", "play"), ("bounce", "play"), ("juggle", "play"), ("sneeze", "play")];
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -669,6 +675,20 @@ id = "noslot"
     }
 
     #[test]
+    fn builtin_pastimes() {
+        let c = Catalog::builtin();
+        for a in &c.animals {
+            for (name, row) in [("read", 17), ("bounce", 18), ("juggle", 19), ("sneeze", 20)] {
+                let an = &a.anims[name];
+                assert_eq!(an.row, row, "{} {name}", a.id);
+                assert_eq!(an.view, View::Front, "{} {name}", a.id);
+                assert_eq!(an.anchors.len() as u32, an.frames, "{} {name}", a.id);
+            }
+            assert!(!a.anims["sneeze"].looped, "{}", a.id);
+        }
+    }
+
+    #[test]
     fn accessory_views() {
         let c = Catalog::builtin();
         for it in c.items.iter().filter(|i| i.kind == ItemKind::Accessory) {
@@ -694,6 +714,10 @@ sheet = "old.png"
 row = 3
 frames = 2
 fps = 2.0
+[animal.anims.play]
+row = 13
+frames = 3
+fps = 5.0
 
 [[item]]
 id = "plain_hat"
@@ -707,6 +731,10 @@ pivot = [4, 7]
         let a = c.animal("old").unwrap();
         // old sheets have no watch row: fallback = sit
         assert_eq!(a.anims["watch"], a.anims["sit"]);
+        // ... and no pastime rows: fallback = play
+        for name in ["read", "bounce", "juggle", "sneeze"] {
+            assert_eq!(a.anims[name], a.anims["play"], "{name}");
+        }
         assert_eq!(a.view("walk"), View::Front);
         assert_eq!(a.footprint, FootprintDef::default());
         assert_eq!(a.footprint.sprites(), &["items/footprint.png".to_string()]);

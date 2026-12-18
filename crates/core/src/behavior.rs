@@ -29,6 +29,11 @@ pub enum Anim {
     Look,
     /// From behind: sits on a window edge/taskbar and looks at the screen.
     Watch,
+    /// Pastimes (self-play variants).
+    Read,
+    Bounce,
+    Juggle,
+    Sneeze,
 }
 
 impl Anim {
@@ -52,6 +57,10 @@ impl Anim {
             Anim::Carry => "carry",
             Anim::Look => "look",
             Anim::Watch => "watch",
+            Anim::Read => "read",
+            Anim::Bounce => "bounce",
+            Anim::Juggle => "juggle",
+            Anim::Sneeze => "sneeze",
         }
     }
 }
@@ -156,7 +165,13 @@ pub enum State {
     Fall,
     Held,
     Chase,
+    /// Generic self-play (also the state in which a pet plays with a toy next to it).
     Play,
+    /// Pastimes, picked at random instead of `Play` (switch `behavior.self_play`).
+    Read,
+    Bounce,
+    Juggle,
+    Sneeze,
     Sulk,
     Annoyed,
     ReactTyping,
@@ -170,7 +185,23 @@ pub enum State {
     BringNote,
 }
 
+/// Self-play variants with their duration range in seconds. Sneezing is a short one-shot.
+const PASTIMES: [(State, f32, f32); 5] = [
+    (State::Play, 4.0, 8.0),
+    (State::Read, 6.0, 14.0),
+    (State::Bounce, 3.0, 6.0),
+    (State::Juggle, 3.0, 6.0),
+    (State::Sneeze, 1.6, 1.6),
+];
+/// Relative weights of `PASTIMES` (sneezing is rarer).
+const PASTIME_WEIGHTS: [u32; 5] = [3, 3, 2, 2, 1];
+
 impl State {
+    /// Self-play: generic play or one of the pastimes.
+    pub fn is_pastime(self) -> bool {
+        matches!(self, State::Play | State::Read | State::Bounce | State::Juggle | State::Sneeze)
+    }
+
     fn is_prank(self) -> bool {
         matches!(
             self,
@@ -413,7 +444,8 @@ impl Pet {
     /// Automatic transitions: sleeping, typing, other pets, focus.
     fn triggers(&mut self, inp: &Input, cfg: &Config, out: &mut Vec<Action>) {
         let b = &cfg.behavior;
-        let calm = matches!(self.state, State::Idle | State::Walk | State::Sit | State::Watch | State::Play)
+        let calm = (matches!(self.state, State::Idle | State::Walk | State::Sit | State::Watch)
+            || self.state.is_pastime())
             && self.body.on_ground();
 
         if inp.focus && (self.state.is_prank() || self.state == State::Chase) {
@@ -565,7 +597,10 @@ impl Pet {
                 self.set(State::Walk, rng.range_f32(3.0, 8.0));
             }
             Some(2) => self.set(State::Sit, rng.range_f32(4.0, 10.0)),
-            Some(3) => self.set(State::Play, rng.range_f32(4.0, 8.0)),
+            Some(3) => {
+                let (st, lo, hi) = PASTIMES[rng.weighted(&PASTIME_WEIGHTS).unwrap_or(0)];
+                self.set(st, if hi > lo { rng.range_f32(lo, hi) } else { lo });
+            }
             Some(4) => self.set(State::Chase, rng.range_f32(4.0, 7.0)),
             Some(6) => self.set(State::Watch, rng.range_f32(6.0, 15.0)),
             Some(5) => {
@@ -754,6 +789,10 @@ impl Pet {
             State::Held => Anim::Held,
             State::Chase | State::StealCursor { carrying: false } => Anim::Run,
             State::Play => Anim::Play,
+            State::Read => Anim::Read,
+            State::Bounce => Anim::Bounce,
+            State::Juggle => Anim::Juggle,
+            State::Sneeze => Anim::Sneeze,
             State::Sulk | State::Annoyed => Anim::Angry,
             State::ReactTyping => Anim::Look,
             State::Petted | State::Greet => Anim::Happy,
@@ -1014,17 +1053,59 @@ mod tests {
     fn toy_taken_sulks() {
         let mut cfg = Config::default();
         cfg.weights = Weights { idle: 0, walk: 0, sit: 0, play: 1, chase: 0, prank: 0, watch: 0 };
+        // Self-play picks among the pastimes; wait for the generic play (toy) variant.
+        let until_play = |s: &mut Sim| {
+            for _ in 0..3000 {
+                if s.pet.state == State::Play {
+                    return;
+                }
+                s.frame(0.0, false, None, false, &[]);
+            }
+            panic!("never played");
+        };
         let mut s = Sim::new(cfg.clone(), 11);
-        s.run(4.0, false);
-        assert_eq!(s.pet.state, State::Play);
+        until_play(&mut s);
         s.frame(0.0, false, Some(MouseEvent::ToyTaken), false, &[]);
         assert_eq!(s.pet.state, State::Sulk);
 
         cfg.behavior.sulk_on_toy_taken = false;
         let mut s = Sim::new(cfg, 11);
-        s.run(4.0, false);
+        until_play(&mut s);
         s.frame(0.0, false, Some(MouseEvent::ToyTaken), false, &[]);
         assert_ne!(s.pet.state, State::Sulk);
+    }
+
+    #[test]
+    fn all_pastimes_reachable() {
+        let mut cfg = Config::default();
+        cfg.weights = Weights { idle: 0, walk: 0, sit: 0, play: 1, chase: 0, prank: 0, watch: 0 };
+        let mut s = Sim::new(cfg, 21);
+        s.run(600.0, false);
+        let pairs = [
+            (State::Play, Anim::Play),
+            (State::Read, Anim::Read),
+            (State::Bounce, Anim::Bounce),
+            (State::Juggle, Anim::Juggle),
+            (State::Sneeze, Anim::Sneeze),
+        ];
+        for (st, an) in pairs {
+            assert!(s.visited(|x| *x == st), "{st:?} never chosen");
+            assert!(s.has(|a| *a == Action::SetAnim(an)), "{an:?} never shown");
+        }
+        // Sneezing stays the rarest variant.
+        let n = |st: State| s.states.iter().filter(|x| **x == st).count();
+        assert!(n(State::Sneeze) < n(State::Read), "sneeze {} read {}", n(State::Sneeze), n(State::Read));
+    }
+
+    #[test]
+    fn self_play_off_means_no_pastimes() {
+        let mut cfg = Config::default();
+        cfg.weights = Weights { idle: 1, walk: 0, sit: 0, play: 100, chase: 0, prank: 0, watch: 0 };
+        cfg.behavior.self_play = false;
+        let mut s = Sim::new(cfg, 22);
+        s.run(600.0, false);
+        assert!(!s.visited(|st| st.is_pastime()));
+        assert!(!s.has(|a| matches!(a, Action::SetAnim(Anim::Play | Anim::Read | Anim::Bounce | Anim::Juggle | Anim::Sneeze))));
     }
 
     fn prank_cfg() -> Config {
