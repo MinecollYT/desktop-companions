@@ -26,6 +26,71 @@ frog = "Frosch"
 penguin = "Pinguin"
 slime = "Schleim"
 
+[variant.alien]
+mint = "Mint"
+lime = "Grün"
+sky = "Blau"
+violet = "Lila"
+pink = "Pink"
+grey = "Grau"
+
+[variant.duck]
+white = "Weiß"
+chick = "Küken"
+mallard = "Stockente"
+khaki = "Braun"
+cayuga = "Cayuga"
+swedish = "Schwedenente"
+
+[variant.crab]
+coral = "Koralle"
+blue = "Blau"
+shore = "Oliv"
+sand = "Sand"
+halloween = "Lila"
+deep_red = "Tiefrot"
+
+[variant.claude]
+terracotta = "Terrakotta"
+peach = "Pfirsich"
+clay = "Ton"
+rust = "Rost"
+brick = "Ziegel"
+copper = "Kupfer"
+
+[variant.cat]
+ginger = "Rot getigert"
+grey_tabby = "Grau getigert"
+tuxedo = "Smoking"
+white = "Weiß"
+calico = "Calico"
+siamese = "Siam"
+tortie = "Schildpatt"
+
+[variant.frog]
+green = "Grün"
+tree = "Laubfrosch"
+dart_blue = "Pfeilgift Blau"
+dart_red = "Pfeilgift Rot"
+dart_gold = "Pfeilgift Gelb"
+brown = "Kröte"
+
+[variant.penguin]
+emperor = "Kaiser"
+little_blue = "Zwerg"
+adelie = "Adelie"
+rockhopper = "Felsen"
+gentoo = "Esels"
+chick = "Küken"
+
+[variant.slime]
+lilac = "Lila"
+green = "Grün"
+blue = "Blau"
+pink = "Pink"
+honey = "Honig"
+water = "Wasser"
+
 [rarity]
 common = "Gewöhnlich"
 uncommon = "Ungewöhnlich"
@@ -212,6 +277,7 @@ max = "Maximal 100 Tiere"
 size = "Größe"
 selected = "ausgewählt"
 not_selected = "nicht ausgewählt"
+color_jitter = "Jedes Tier leicht anders gefärbt"
 
 [ui.wardrobe]
 title = "Garderobe: {name}"
@@ -226,6 +292,8 @@ food = "Futter"
 toy = "Spielzeug"
 decor = "Deko"
 stock = "Vorrat: {n}"
+color = "Farbe"
+color_hint = "Neue Tiere bekommen eine zufällige Farbe."
 
 [ui.behavior]
 mood = "Laune"

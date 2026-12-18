@@ -59,8 +59,13 @@ impl Store {
 
     /// Re-read the config, modify it, save it.
     pub fn edit_cfg(&mut self, f: impl FnOnce(&mut Config)) {
+        self.edit_cfg_with(|c, _| f(c));
+    }
+
+    /// Like `edit_cfg`, with the catalog (e.g. to roll the color variant of a new pet).
+    pub fn edit_cfg_with(&mut self, f: impl FnOnce(&mut Config, &Catalog)) {
         let mut c = Config::load(&self.paths.config).unwrap_or_else(|_| self.cfg.clone());
-        f(&mut c);
+        f(&mut c, &self.catalog);
         c.sanitize();
         self.error = c.save(&self.paths.config).err().map(|e| e.to_string());
         self.cfg = c;

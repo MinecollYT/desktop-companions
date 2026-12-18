@@ -3,7 +3,7 @@
 use crate::data::{self, Store};
 use crate::images::{Sprite, Sprites};
 use companion_core::config::{MAX_PETS, PetConfig};
-use companion_core::{Alarm, Config, ItemKind, Rarity, Reminder};
+use companion_core::{Alarm, Catalog, Config, ItemKind, Rarity, Reminder, Rng};
 use gpui::{
     AnyElement, BoxShadow, ClickEvent, Context, Div, ElementId, FocusHandle, FontWeight, Hsla, KeyDownEvent,
     PathPromptOptions, Role, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Toggled, Window,
@@ -19,6 +19,8 @@ const MAIN_W: f32 = WIN_W - 8.0 - 204.0 - 18.0 - 24.0;
 const HALF_W: f32 = (MAIN_W - 20.0) / 2.0;
 /// Wardrobe tile width: five per row, wide enough that long German names (e.g. "Heiligenschein") stay on one line.
 const TILE_W: f32 = 114.0;
+/// Color tile width: four per row, so long variant names (e.g. "Schwedenente") stay on one line.
+const COLOR_W: f32 = 140.0;
 
 // Colors of the retro 8-bit style
 const BG: u32 = 0x1d2142;
@@ -105,6 +107,8 @@ pub struct SettingsView {
     /// Result of "Check now" (one line of `companions-update.exe`), `None` = not asked.
     upd: Option<SharedString>,
     upd_busy: bool,
+    /// Rolls the color variant and tint of new pets.
+    rng: Rng,
     _subs: Vec<Subscription>,
 }
 
@@ -133,6 +137,9 @@ impl SettingsView {
             last_scroll: (0.0, 0.0, 0.0),
             upd: None,
             upd_busy: false,
+            rng: Rng::new(
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64),
+            ),
             _subs: subs,
         }
     }
@@ -638,11 +645,12 @@ impl SettingsView {
             grid = grid.child(
                 self.button(("pet", i), name.clone(), cx, move |this, _, _| {
                     let pid = pid.clone();
-                    this.store.edit_cfg(|c| {
+                    let rng = &mut this.rng;
+                    this.store.edit_cfg_with(|c, cat| {
                         if c.pets.iter().any(|p| p.animal == pid) {
                             c.pets.retain(|p| p.animal != pid);
                         } else if c.pets.len() < MAX_PETS {
-                            c.pets.push(PetConfig { animal: pid, ..Default::default() });
+                            c.pets.push(PetConfig::new_random(&pid, cat, rng));
                         }
                     });
                 })
@@ -690,7 +698,8 @@ impl SettingsView {
                     cx,
                     move |this, _, _| {
                         let id = id.clone();
-                        this.store.edit_cfg(|c| set_count(c, &id, k));
+                        let rng = &mut this.rng;
+                        this.store.edit_cfg_with(|c, cat| set_count(c, &id, k, cat, rng));
                     },
                 ));
             }
@@ -710,6 +719,7 @@ impl SettingsView {
             ));
         }
         bx = bx.child(self.opt_row().child(div().flex_1().min_w_0().child(size_label)).child(steps));
+        bx = bx.child(self.toggle("jitter", "ui.pets.color_jitter", |c| &mut c.color_jitter, cx));
 
         vec![self.h1(self.t("ui.pets.title")).into_any_element(), grid.into_any_element(), div().h(px(8.)).into_any_element(), bx.into_any_element()]
     }
@@ -735,11 +745,31 @@ impl SettingsView {
                 name = format!("{name} {}/{}", idx + 1, pets.len());
             }
             let len = pets.len();
+            // color variants of this pet (none for mod pets without variants)
+            let variants: Vec<(String, String)> = self
+                .store
+                .catalog
+                .animal(&pet.animal)
+                .map(|a| a.variants.iter().map(|v| (v.id.clone(), v.name_key.clone())).collect())
+                .unwrap_or_default();
+            let cur = self
+                .store
+                .catalog
+                .animal(&pet.animal)
+                .and_then(|a| a.variant(&pet.variant))
+                .map(|v| v.id.clone())
+                .unwrap_or_default();
+            let head_img = self
+                .sprites
+                .variants_small
+                .get(&(pet.animal.clone(), cur.clone()))
+                .or_else(|| self.sprites.animals_small.get(&pet.animal))
+                .map(|s| self.sprite(s));
             let head = div()
                 .flex()
                 .items_center()
                 .gap(px(10.))
-                .children(self.sprites.animals_small.get(&pet.animal).map(|s| self.sprite(s)))
+                .children(head_img)
                 .child(self.h1(self.tf("ui.wardrobe.title", &[("name", &name)])).flex_1())
                 .when(len > 1, |d| {
                     d.child(self.pbtn("prev", "<", SOFT, cx, move |this, _, _| {
@@ -750,6 +780,51 @@ impl SettingsView {
                     }).aria_label(self.t("ui.wardrobe.next")))
                 });
             out.push(head.into_any_element());
+
+            if !variants.is_empty() {
+                let label = self.t("ui.wardrobe.color");
+                let mut grid = div().id("colors").role(Role::Group).aria_label(label.clone()).flex().flex_wrap().gap(px(8.));
+                for (n, (vid, key)) in variants.into_iter().enumerate() {
+                    let on = vid == cur;
+                    let vname = self.t(&key);
+                    let pic = match self.sprites.variants.get(&(pet.animal.clone(), vid.clone())) {
+                        Some(s) => self.sprite(s),
+                        None => self.placeholder(&vname, 40.0),
+                    };
+                    grid = grid.child(
+                        self.button(("color", n), vname.clone(), cx, move |this, _, _| {
+                            let i = this.wardrobe_pet;
+                            let vid = vid.clone();
+                            this.store.edit_cfg(|c| {
+                                if let Some(p) = c.pets.get_mut(i) {
+                                    p.variant = vid;
+                                }
+                            });
+                        })
+                        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+                        .w(px(COLOR_W))
+                        .min_h(px(84.))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(2.))
+                        .p(px(4.))
+                        .bg(c(if on { PANEL2 } else { NAV }))
+                        .border_3()
+                        .border_color(c(if on { YELLOW } else { BLACK }))
+                        .text_size(px(14.))
+                        .child(pic)
+                        .child(div().text_center().text_color(c(if on { YELLOW } else { TEXT })).child(vname)),
+                    );
+                }
+                out.push(
+                    self.panel(label)
+                        .child(grid)
+                        .child(div().mt(px(10.)).text_size(px(15.)).text_color(c(SOFT)).child(self.t("ui.wardrobe.color_hint")))
+                        .into_any_element(),
+                );
+            }
 
             let mut inv = div().flex().flex_wrap().gap(px(8.));
             let acc: Vec<_> = self
@@ -1258,13 +1333,14 @@ impl SettingsView {
 
 /// How many pets of a kind: fill up or remove from the end (accessories stay).
 /// At most `MAX_PETS` in total.
-fn set_count(c: &mut Config, id: &str, n: usize) {
+/// New pets get a random color variant and tint.
+fn set_count(c: &mut Config, id: &str, n: usize, cat: &Catalog, rng: &mut Rng) {
     let have = c.pets.iter().filter(|p| p.animal == id).count();
     let n = n.min(MAX_PETS.saturating_sub(c.pets.len() - have));
     if have < n {
         let acc = c.pets.iter().find(|p| p.animal == id).map(|p| p.accessories.clone()).unwrap_or_default();
         for _ in have..n {
-            c.pets.push(PetConfig { animal: id.into(), name: String::new(), accessories: acc.clone() });
+            c.pets.push(PetConfig { accessories: acc.clone(), ..PetConfig::new_random(id, cat, rng) });
         }
     } else {
         let mut drop = have - n;
@@ -1440,4 +1516,27 @@ fn pixel_glyph(group: &'static str, rows: &'static [&'static str; 7], scale: f32
         g = g.child(r);
     }
     g
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_count_rolls_colors_and_keeps_accessories() {
+        let cat = Catalog::builtin();
+        let mut rng = Rng::new(11);
+        let pets = vec![PetConfig { animal: "cat".into(), accessories: vec!["tophat".into()], ..Default::default() }];
+        let mut c = Config { pets, ..Default::default() };
+        set_count(&mut c, "cat", 4, &cat, &mut rng);
+        assert_eq!(c.pets.len(), 4);
+        assert_eq!(c.pets[0].variant, "", "existing pet untouched");
+        for p in &c.pets[1..] {
+            assert_eq!(p.accessories, vec!["tophat".to_string()]);
+            assert!(cat.animal("cat").unwrap().variants.iter().any(|v| v.id == p.variant));
+            assert!(p.tint.iter().any(|t| *t != 0.0));
+        }
+        set_count(&mut c, "cat", 1, &cat, &mut rng);
+        assert_eq!(c.pets.len(), 1);
+    }
 }

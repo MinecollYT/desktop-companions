@@ -73,6 +73,9 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
 
 - Eight animals: alien, duck, crab, Claude, cat, frog, penguin and slime. Original 32x32 pixel art,
   scaled in whole steps so the pixels stay sharp. 17 animations each, front, side and back view.
+- Color variants: six per animal (seven for the cat), a random one for every new companion,
+  changeable per companion in the Wardrobe. Each companion is also tinted slightly differently
+  (can be turned off).
 - Up to 100 companions at once, any mix. They notice each other and meet up.
 - Size can be changed in the settings.
 
@@ -149,8 +152,8 @@ restart.
 
 | Tab | Contents |
 |---|---|
-| Pets | Animals and how many of each, size |
-| Wardrobe | Accessories per companion, shop for food, toys and decor |
+| Pets | Animals and how many of each, size, slight color deviation per companion |
+| Wardrobe | Color and accessories per companion, shop for food, toys and decor |
 | Behavior | Switches for movement, mood, mouse and chaos, picture folder, own sticky note texts |
 | Focus | Focus timer, alarms, reminders |
 | Sound | Animal sounds, volume |
@@ -178,6 +181,8 @@ as the built-in definitions in [crates/core/builtin/builtin.toml](crates/core/bu
 
 - `[[animal]]`: a sprite sheet (PNG, 32x32 frames, one row per animation), anchor points for
   accessories, sounds and footprints.
+- `[[animal.variant]]`: color variants of an animal, a table of source color to target color for the
+  sprite sheet, footprints and particles. Names go into `lang/*.toml` as `variant.<animal>.<id>`.
 - `[[item]]`: accessories (slot head, eyes, neck or body), food, toys and decor, with rarity and price.
 - `[[achievement]]`: a statistic and a threshold.
 - `lang/en.toml` and `lang/de.toml`: names and texts. A `notes = [ ... ]` list adds your own sticky

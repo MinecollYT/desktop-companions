@@ -289,6 +289,30 @@ anchors = [
   { head = [16, 8], eyes = [16, 13], neck = [16, 23], body = [16, 27] },
 ]
 
+[[animal.variant]]
+id = "mint"
+colors = { "#2c7d6c" = "#2c7d6c", "#3f9d84" = "#3f9d84", "#58bc98" = "#58bc98", "#8ddcb8" = "#8ddcb8", "#d59a22" = "#d49a22", "#edbc34" = "#ecbc34", "#fad84e" = "#fbd84e", "#fef09a" = "#fff09a", "#c8ffe8" = "#c8ffe8", "#fff09a" = "#ffef99" }
+
+[[animal.variant]]
+id = "lime"
+colors = { "#2c7d6c" = "#368d1a", "#3f9d84" = "#54b12c", "#58bc98" = "#7ed446", "#8ddcb8" = "#b3e97f", "#d59a22" = "#d49a22", "#edbc34" = "#ecbc34", "#fad84e" = "#fbd84e", "#fef09a" = "#fff09a", "#c8ffe8" = "#d9ffb9", "#fff09a" = "#ffef99" }
+
+[[animal.variant]]
+id = "sky"
+colors = { "#2c7d6c" = "#23549d", "#3f9d84" = "#3878c5", "#58bc98" = "#56a8ec", "#8ddcb8" = "#8ccff5", "#d59a22" = "#d76fb6", "#edbc34" = "#f084c6", "#fad84e" = "#ff9ad2", "#fef09a" = "#ffc5e2", "#c8ffe8" = "#bde5ff", "#fff09a" = "#ffc5e2" }
+
+[[animal.variant]]
+id = "violet"
+colors = { "#2c7d6c" = "#6d4399", "#3f9d84" = "#885cc0", "#58bc98" = "#a07ce6", "#8ddcb8" = "#b9a7f2", "#d59a22" = "#56cb93", "#edbc34" = "#69e2b0", "#fad84e" = "#7ff0c8", "#fef09a" = "#baffea", "#c8ffe8" = "#ddd0ff", "#fff09a" = "#baffe9" }
+
+[[animal.variant]]
+id = "pink"
+colors = { "#2c7d6c" = "#a04f70", "#3f9d84" = "#c86a96", "#58bc98" = "#f08cc4", "#8ddcb8" = "#f7b2df", "#d59a22" = "#61c6d7", "#edbc34" = "#75d6f0", "#fad84e" = "#8ce0ff", "#fef09a" = "#bdeaff", "#c8ffe8" = "#ffd4ef", "#fff09a" = "#bdeaff" }
+
+[[animal.variant]]
+id = "grey"
+colors = { "#2c7d6c" = "#6b6e7c", "#3f9d84" = "#898c9b", "#58bc98" = "#a6acba", "#8ddcb8" = "#cbd1db", "#d59a22" = "#bd2b45", "#edbc34" = "#d33c4d", "#fad84e" = "#e0525a", "#fef09a" = "#ffa2a2", "#c8ffe8" = "#f3f6fe", "#fff09a" = "#ffa1a2" }
+
 [[animal]]
 id = "duck"
 sheet = "animals/duck_sheet.png"
@@ -569,6 +593,30 @@ anchors = [
   { head = [16, 8], eyes = [16, 12], neck = [16, 20], body = [16, 24] },
   { head = [16, 7], eyes = [16, 11], neck = [16, 20], body = [16, 24] },
 ]
+
+[[animal.variant]]
+id = "white"
+colors = { "#c3cbdb" = "#c3cbdb", "#e2e7f0" = "#e2e7f0", "#ffffff" = "#ffffff", "#d06a1c" = "#d06a1c", "#ec8b2c" = "#ec8b2c", "#f9ab3e" = "#f9ab3e", "#ffd27a" = "#ffd27a", "#c2cbdb" = "#c3cbdb", "#e3e7f0" = "#e2e7f0", "#feffff" = "#ffffff", "#c1cbdb" = "#c3cbdb", "#e0e7f0" = "#e2e7f0", "#fdffff" = "#ffffff" }
+
+[[animal.variant]]
+id = "chick"
+colors = { "#c3cbdb" = "#ecc23c", "#e2e7f0" = "#f7d65a", "#ffffff" = "#ffe680", "#d06a1c" = "#ce6118", "#ec8b2c" = "#ea8228", "#f9ab3e" = "#f7a23a", "#ffd27a" = "#ffcd77", "#c2cbdb" = "#ecc23c", "#e3e7f0" = "#f7d65a", "#feffff" = "#ffe680", "#c1cbdb" = "#ecc23c", "#e0e7f0" = "#f7d65a", "#fdffff" = "#ffe680" }
+
+[[animal.variant]]
+id = "mallard"
+colors = { "#c3cbdb" = "#8c7a68", "#e2e7f0" = "#a89684", "#ffffff" = "#c2b2a0", "#d06a1c" = "#ca7113", "#ec8b2c" = "#e59222", "#f9ab3e" = "#f2b234", "#ffd27a" = "#ffdb74", "#c2cbdb" = "#1f6b3c", "#e3e7f0" = "#2a8449", "#feffff" = "#3aa05a", "#c1cbdb" = "#6a7686", "#e0e7f0" = "#8290a2", "#fdffff" = "#9eacbe" }
+
+[[animal.variant]]
+id = "khaki"
+colors = { "#c3cbdb" = "#8a6040", "#e2e7f0" = "#a6784f", "#ffffff" = "#c09266", "#d06a1c" = "#d06a1c", "#ec8b2c" = "#ec8b2c", "#f9ab3e" = "#f9ab3e", "#ffd27a" = "#ffd27a", "#c2cbdb" = "#8a6040", "#e3e7f0" = "#a6784f", "#feffff" = "#c09266", "#c1cbdb" = "#8a6040", "#e0e7f0" = "#a6784f", "#fdffff" = "#c09266" }
+
+[[animal.variant]]
+id = "cayuga"
+colors = { "#c3cbdb" = "#2a2b33", "#e2e7f0" = "#383a44", "#ffffff" = "#4a4d5a", "#d06a1c" = "#a8571e", "#ec8b2c" = "#bf712c", "#f9ab3e" = "#c98a3a", "#ffd27a" = "#ffd181", "#c2cbdb" = "#1f3a32", "#e3e7f0" = "#2a4c42", "#feffff" = "#386052", "#c1cbdb" = "#2a2b33", "#e0e7f0" = "#383a44", "#fdffff" = "#4a4d5a" }
+
+[[animal.variant]]
+id = "swedish"
+colors = { "#c3cbdb" = "#6a7486", "#e2e7f0" = "#828ea2", "#ffffff" = "#9eaabd", "#d06a1c" = "#d06a1c", "#ec8b2c" = "#ec8b2c", "#f9ab3e" = "#f9ab3e", "#ffd27a" = "#ffd27a", "#c2cbdb" = "#6a7486", "#e3e7f0" = "#828ea2", "#feffff" = "#9eaabd", "#c1cbdb" = "#a8b2c2", "#e0e7f0" = "#c0c8d6", "#fdffff" = "#dde3ec" }
 
 [[animal]]
 id = "crab"
@@ -851,6 +899,30 @@ anchors = [
   { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] },
 ]
 
+[[animal.variant]]
+id = "coral"
+colors = { "#b23f2a" = "#b23f2a", "#d4573a" = "#d4573a", "#ee7450" = "#ee7450", "#ff9f7a" = "#ff9f7a" }
+
+[[animal.variant]]
+id = "blue"
+colors = { "#b23f2a" = "#2c67a0", "#d4573a" = "#3b7abf", "#ee7450" = "#4f8ad6", "#ff9f7a" = "#81b1ff" }
+
+[[animal.variant]]
+id = "shore"
+colors = { "#b23f2a" = "#6b732d", "#d4573a" = "#7d8939", "#ee7450" = "#8a9a48", "#ff9f7a" = "#e5ff94" }
+
+[[animal.variant]]
+id = "sand"
+colors = { "#b23f2a" = "#a9865d", "#d4573a" = "#c9a574", "#ee7450" = "#e2c08a", "#ff9f7a" = "#ffe5b1" }
+
+[[animal.variant]]
+id = "halloween"
+colors = { "#b23f2a" = "#663d9d", "#d4573a" = "#804ebb", "#ee7450" = "#9a62d2", "#ff9f7a" = "#cf94ff" }
+
+[[animal.variant]]
+id = "deep_red"
+colors = { "#b23f2a" = "#99111b", "#d4573a" = "#b61c22", "#ee7450" = "#cc2e2e", "#ff9f7a" = "#ff6c64" }
+
 [[animal]]
 id = "claude"
 sheet = "animals/claude_sheet.png"
@@ -1131,6 +1203,30 @@ anchors = [
   { head = [16, 11], eyes = [16, 16], neck = [16, 20], body = [16, 24] },
   { head = [16, 10], eyes = [16, 15], neck = [16, 20], body = [16, 24] },
 ]
+
+[[animal.variant]]
+id = "terracotta"
+colors = { "#a3492e" = "#a3492e", "#c05e3e" = "#c05e3e", "#d97757" = "#d97757", "#eb9a7c" = "#eb9a7c", "#753421" = "#753421", "#c96a4a" = "#c96a4a", "#e08a66" = "#e08a66" }
+
+[[animal.variant]]
+id = "peach"
+colors = { "#a3492e" = "#b16449", "#c05e3e" = "#d07d5d", "#d97757" = "#eb9878", "#eb9a7c" = "#f4b396", "#753421" = "#7f4734", "#c96a4a" = "#da8969", "#e08a66" = "#f3aa87" }
+
+[[animal.variant]]
+id = "clay"
+colors = { "#a3492e" = "#a26f4f", "#c05e3e" = "#bf8763", "#d97757" = "#d8a07c", "#eb9a7c" = "#eabc9c", "#753421" = "#744f39", "#c96a4a" = "#c8926e", "#e08a66" = "#dfaf89" }
+
+[[animal.variant]]
+id = "rust"
+colors = { "#a3492e" = "#8a2f0e", "#c05e3e" = "#a34019", "#d97757" = "#b8552e", "#eb9a7c" = "#da8059", "#753421" = "#63210a", "#c96a4a" = "#ab4b24", "#e08a66" = "#be673c" }
+
+[[animal.variant]]
+id = "brick"
+colors = { "#a3492e" = "#93221b", "#c05e3e" = "#ad3127", "#d97757" = "#c4483e", "#eb9a7c" = "#e07367", "#753421" = "#6a1813", "#c96a4a" = "#b53d32", "#e08a66" = "#ca5c4d" }
+
+[[animal.variant]]
+id = "copper"
+colors = { "#a3492e" = "#9c5217", "#c05e3e" = "#b86824", "#d97757" = "#d0803c", "#eb9a7c" = "#e6a465", "#753421" = "#703a10", "#c96a4a" = "#c17330", "#e08a66" = "#d7924c" }
 
 [[animal]]
 id = "cat"
@@ -1413,6 +1509,34 @@ anchors = [
   { head = [16, 7], eyes = [16, 11], neck = [16, 21], body = [16, 25] },
 ]
 
+[[animal.variant]]
+id = "ginger"
+colors = { "#b5562a" = "#b5562a", "#d8733a" = "#d8733a", "#f09448" = "#f09448", "#f9b46c" = "#f9b46c", "#e4c6a6" = "#e4c6a6", "#f2dcc2" = "#f2dcc2", "#fff4e6" = "#fff4e6", "#ffffff" = "#ffffff", "#b4562a" = "#b5562a", "#d9733a" = "#d8733a", "#f19448" = "#f09448", "#f8b46c" = "#f9b46c", "#b7562a" = "#b5562a", "#da733a" = "#d8733a", "#f29448" = "#f09448", "#fbb46c" = "#f9b46c", "#b6562a" = "#b5562a", "#db733a" = "#d8733a", "#f39448" = "#f09448", "#fab46c" = "#f9b46c", "#b5572a" = "#b5562a", "#d8723a" = "#d8733a", "#f09548" = "#f09448", "#f9b56c" = "#f9b46c", "#b4572a" = "#b5562a", "#d9723a" = "#d8733a", "#f19548" = "#f09448", "#f8b56c" = "#f9b46c", "#b7572a" = "#b5562a", "#da723a" = "#d8733a", "#f29548" = "#f09448", "#fbb56c" = "#f9b46c", "#b6572a" = "#b5562a", "#db723a" = "#d8733a", "#f39548" = "#f09448", "#fab56c" = "#f9b46c", "#b5542a" = "#b5562a", "#d8713a" = "#d8733a", "#f09648" = "#f09448", "#b4542a" = "#b5562a", "#d9713a" = "#d8733a", "#f19648" = "#f09448", "#f8b66c" = "#f9b46c", "#b7542a" = "#b5562a", "#da713a" = "#d8733a", "#f29648" = "#f09448", "#fbb66c" = "#f9b46c", "#b6542a" = "#b5562a", "#db713a" = "#d8733a", "#f39648" = "#f09448", "#fab66c" = "#f9b46c", "#b5552a" = "#b5562a", "#d8703a" = "#d8733a", "#f09748" = "#f09448", "#f9b76c" = "#f9b46c", "#b4552a" = "#b5562a", "#d9703a" = "#d8733a", "#f19748" = "#f09448", "#f8b76c" = "#f9b46c", "#b5562b" = "#b5562a", "#d8733b" = "#d8733a", "#f09449" = "#f09448", "#f9b46d" = "#f9b46c", "#b4562b" = "#b5562a", "#d9733b" = "#d8733a", "#f19449" = "#f09448", "#f8b46d" = "#f9b46c" }
+
+[[animal.variant]]
+id = "grey_tabby"
+colors = { "#b5562a" = "#737a81", "#d8733a" = "#8a919a", "#f09448" = "#9aa0ab", "#f9b46c" = "#ccd1dd", "#e4c6a6" = "#d5d8dd", "#f2dcc2" = "#e5e7ea", "#fff4e6" = "#f4f5f7", "#ffffff" = "#f7f7f7", "#b4562a" = "#737a81", "#d9733a" = "#8a919a", "#f19448" = "#9aa0ab", "#f8b46c" = "#ccd1dd", "#b7562a" = "#737a81", "#da733a" = "#8a919a", "#f29448" = "#9aa0ab", "#fbb46c" = "#ccd1dd", "#b6562a" = "#737a81", "#db733a" = "#8a919a", "#f39448" = "#9aa0ab", "#fab46c" = "#ccd1dd", "#b5572a" = "#737a81", "#d8723a" = "#8a919a", "#f09548" = "#9aa0ab", "#f9b56c" = "#ccd1dd", "#b4572a" = "#737a81", "#d9723a" = "#8a919a", "#f19548" = "#9aa0ab", "#f8b56c" = "#ccd1dd", "#b7572a" = "#737a81", "#da723a" = "#8a919a", "#f29548" = "#9aa0ab", "#fbb56c" = "#ccd1dd", "#b6572a" = "#737a81", "#db723a" = "#8a919a", "#f39548" = "#9aa0ab", "#fab56c" = "#ccd1dd", "#b5542a" = "#737a81", "#d8713a" = "#8a919a", "#f09648" = "#9aa0ab", "#b4542a" = "#737a81", "#d9713a" = "#8a919a", "#f19648" = "#9aa0ab", "#f8b66c" = "#ccd1dd", "#b7542a" = "#737a81", "#da713a" = "#8a919a", "#f29648" = "#9aa0ab", "#fbb66c" = "#ccd1dd", "#b6542a" = "#737a81", "#db713a" = "#8a919a", "#f39648" = "#9aa0ab", "#fab66c" = "#ccd1dd", "#b5552a" = "#737a81", "#d8703a" = "#8a919a", "#f09748" = "#9aa0ab", "#f9b76c" = "#ccd1dd", "#b4552a" = "#737a81", "#d9703a" = "#8a919a", "#f19748" = "#9aa0ab", "#f8b76c" = "#ccd1dd", "#b5562b" = "#737a81", "#d8733b" = "#8a919a", "#f09449" = "#9aa0ab", "#f9b46d" = "#ccd1dd", "#b4562b" = "#737a81", "#d9733b" = "#8a919a", "#f19449" = "#9aa0ab", "#f8b46d" = "#ccd1dd" }
+
+[[animal.variant]]
+id = "tuxedo"
+colors = { "#b5562a" = "#2b2b35", "#d8733a" = "#3a3a47", "#f09448" = "#4b4b5c", "#f9b46c" = "#66667c", "#e4c6a6" = "#d9d9de", "#f2dcc2" = "#e8e8eb", "#fff4e6" = "#f6f6f8", "#ffffff" = "#f8f8f8", "#b4562a" = "#2b2b35", "#d9733a" = "#3a3a47", "#f19448" = "#4b4b5c", "#f8b46c" = "#66667c", "#b7562a" = "#2b2b35", "#da733a" = "#3a3a47", "#f29448" = "#4b4b5c", "#fbb46c" = "#66667c", "#b6562a" = "#2b2b35", "#db733a" = "#3a3a47", "#f39448" = "#4b4b5c", "#fab46c" = "#66667c", "#b5572a" = "#2b2b35", "#d8723a" = "#3a3a47", "#f09548" = "#4b4b5c", "#f9b56c" = "#66667c", "#b4572a" = "#2b2b35", "#d9723a" = "#3a3a47", "#f19548" = "#4b4b5c", "#f8b56c" = "#66667c", "#b7572a" = "#2b2b35", "#da723a" = "#3a3a47", "#f29548" = "#4b4b5c", "#fbb56c" = "#66667c", "#b6572a" = "#2b2b35", "#db723a" = "#3a3a47", "#f39548" = "#4b4b5c", "#fab56c" = "#66667c", "#b5542a" = "#2b2b35", "#d8713a" = "#3a3a47", "#f09648" = "#4b4b5c", "#b4542a" = "#2b2b35", "#d9713a" = "#3a3a47", "#f19648" = "#4b4b5c", "#f8b66c" = "#66667c", "#b7542a" = "#2b2b35", "#da713a" = "#3a3a47", "#f29648" = "#4b4b5c", "#fbb66c" = "#66667c", "#b6542a" = "#2b2b35", "#db713a" = "#3a3a47", "#f39648" = "#4b4b5c", "#fab66c" = "#66667c", "#b5552a" = "#2b2b35", "#d8703a" = "#3a3a47", "#f09748" = "#4b4b5c", "#f9b76c" = "#66667c", "#b4552a" = "#2b2b35", "#d9703a" = "#3a3a47", "#f19748" = "#4b4b5c", "#f8b76c" = "#66667c", "#b5562b" = "#2b2b35", "#d8733b" = "#3a3a47", "#f09449" = "#4b4b5c", "#f9b46d" = "#66667c", "#b4562b" = "#2b2b35", "#d9733b" = "#3a3a47", "#f19449" = "#4b4b5c", "#f8b46d" = "#66667c" }
+
+[[animal.variant]]
+id = "white"
+colors = { "#b5562a" = "#b4bbcb", "#d8733a" = "#d4d9e3", "#f09448" = "#f4f6fa", "#f9b46c" = "#ffffff", "#e4c6a6" = "#e4c6a6", "#f2dcc2" = "#f2dcc2", "#fff4e6" = "#fff4e6", "#ffffff" = "#ffffff", "#b4562a" = "#b4bbcb", "#d9733a" = "#d4d9e3", "#f19448" = "#f4f6fa", "#f8b46c" = "#ffffff", "#b7562a" = "#b4bbcb", "#da733a" = "#d4d9e3", "#f29448" = "#f4f6fa", "#fbb46c" = "#ffffff", "#b6562a" = "#b4bbcb", "#db733a" = "#d4d9e3", "#f39448" = "#f4f6fa", "#fab46c" = "#ffffff", "#b5572a" = "#b4bbcb", "#d8723a" = "#d4d9e3", "#f09548" = "#f4f6fa", "#f9b56c" = "#ffffff", "#b4572a" = "#b4bbcb", "#d9723a" = "#d4d9e3", "#f19548" = "#f4f6fa", "#f8b56c" = "#ffffff", "#b7572a" = "#b4bbcb", "#da723a" = "#d4d9e3", "#f29548" = "#f4f6fa", "#fbb56c" = "#ffffff", "#b6572a" = "#b4bbcb", "#db723a" = "#d4d9e3", "#f39548" = "#f4f6fa", "#fab56c" = "#ffffff", "#b5542a" = "#b4bbcb", "#d8713a" = "#d4d9e3", "#f09648" = "#f4f6fa", "#b4542a" = "#b4bbcb", "#d9713a" = "#d4d9e3", "#f19648" = "#f4f6fa", "#f8b66c" = "#ffffff", "#b7542a" = "#b4bbcb", "#da713a" = "#d4d9e3", "#f29648" = "#f4f6fa", "#fbb66c" = "#ffffff", "#b6542a" = "#b4bbcb", "#db713a" = "#d4d9e3", "#f39648" = "#f4f6fa", "#fab66c" = "#ffffff", "#b5552a" = "#b4bbcb", "#d8703a" = "#d4d9e3", "#f09748" = "#f4f6fa", "#f9b76c" = "#ffffff", "#b4552a" = "#b4bbcb", "#d9703a" = "#d4d9e3", "#f19748" = "#f4f6fa", "#f8b76c" = "#ffffff", "#b5562b" = "#b4bbcb", "#d8733b" = "#d4d9e3", "#f09449" = "#f4f6fa", "#f9b46d" = "#ffffff", "#b4562b" = "#b4bbcb", "#d9733b" = "#d4d9e3", "#f19449" = "#f4f6fa", "#f8b46d" = "#ffffff" }
+
+[[animal.variant]]
+id = "calico"
+colors = { "#b5562a" = "#c2c8d4", "#d8733a" = "#dfe3eb", "#f09448" = "#f8f9fb", "#f9b46c" = "#ffffff", "#e4c6a6" = "#dddde2", "#f2dcc2" = "#ececf0", "#fff4e6" = "#fbfbfd", "#ffffff" = "#fdfdfd", "#b4562a" = "#c2c8d4", "#d9733a" = "#dfe3eb", "#f19448" = "#f8f9fb", "#f8b46c" = "#ffffff", "#b7562a" = "#b5562a", "#da733a" = "#d8733a", "#f29448" = "#f09448", "#fbb46c" = "#f9b46c", "#b6562a" = "#b5562a", "#db733a" = "#d8733a", "#f39448" = "#f09448", "#fab46c" = "#f9b46c", "#b5572a" = "#2b2b35", "#d8723a" = "#3a3a47", "#f09548" = "#4b4b5c", "#f9b56c" = "#66667c", "#b4572a" = "#2b2b35", "#d9723a" = "#3a3a47", "#f19548" = "#4b4b5c", "#f8b56c" = "#66667c", "#b7572a" = "#c2c8d4", "#da723a" = "#dfe3eb", "#f29548" = "#f8f9fb", "#fbb56c" = "#ffffff", "#b6572a" = "#c2c8d4", "#db723a" = "#dfe3eb", "#f39548" = "#f8f9fb", "#fab56c" = "#ffffff", "#b5542a" = "#b5562a", "#d8713a" = "#d8733a", "#f09648" = "#f09448", "#b4542a" = "#b5562a", "#d9713a" = "#d8733a", "#f19648" = "#f09448", "#f8b66c" = "#f9b46c", "#b7542a" = "#2b2b35", "#da713a" = "#3a3a47", "#f29648" = "#4b4b5c", "#fbb66c" = "#66667c", "#b6542a" = "#2b2b35", "#db713a" = "#3a3a47", "#f39648" = "#4b4b5c", "#fab66c" = "#66667c", "#b5552a" = "#c2c8d4", "#d8703a" = "#dfe3eb", "#f09748" = "#f8f9fb", "#f9b76c" = "#ffffff", "#b4552a" = "#c2c8d4", "#d9703a" = "#dfe3eb", "#f19748" = "#f8f9fb", "#f8b76c" = "#ffffff", "#b5562b" = "#2b2b35", "#d8733b" = "#3a3a47", "#f09449" = "#4b4b5c", "#f9b46d" = "#66667c", "#b4562b" = "#2b2b35", "#d9733b" = "#3a3a47", "#f19449" = "#4b4b5c", "#f8b46d" = "#66667c" }
+
+[[animal.variant]]
+id = "siamese"
+colors = { "#b5562a" = "#4f3527", "#d8733a" = "#664636", "#f09448" = "#7d5a46", "#f9b46c" = "#9a7660", "#e4c6a6" = "#ddc7ab", "#f2dcc2" = "#eadac4", "#fff4e6" = "#f7efe3", "#ffffff" = "#f7f7f7", "#b4562a" = "#4f3527", "#d9733a" = "#664636", "#f19448" = "#7d5a46", "#f8b46c" = "#9a7660", "#b7562a" = "#4f3527", "#da733a" = "#664636", "#f29448" = "#7d5a46", "#fbb46c" = "#9a7660", "#b6562a" = "#4f3527", "#db733a" = "#664636", "#f39448" = "#7d5a46", "#fab46c" = "#9a7660", "#b5572a" = "#4f3527", "#d8723a" = "#664636", "#f09548" = "#7d5a46", "#f9b56c" = "#9a7660", "#b4572a" = "#4f3527", "#d9723a" = "#664636", "#f19548" = "#7d5a46", "#f8b56c" = "#9a7660", "#b7572a" = "#d8c6ae", "#da723a" = "#e8dac6", "#f29548" = "#f5ecdf", "#fbb56c" = "#fffaf2", "#b6572a" = "#d8c6ae", "#db723a" = "#e8dac6", "#f39548" = "#f5ecdf", "#fab56c" = "#fffaf2", "#b5542a" = "#d8c6ae", "#d8713a" = "#e8dac6", "#f09648" = "#f5ecdf", "#b4542a" = "#d8c6ae", "#d9713a" = "#e8dac6", "#f19648" = "#f5ecdf", "#f8b66c" = "#fffaf2", "#b7542a" = "#d8c6ae", "#da713a" = "#e8dac6", "#f29648" = "#f5ecdf", "#fbb66c" = "#fffaf2", "#b6542a" = "#d8c6ae", "#db713a" = "#e8dac6", "#f39648" = "#f5ecdf", "#fab66c" = "#fffaf2", "#b5552a" = "#4f3527", "#d8703a" = "#664636", "#f09748" = "#7d5a46", "#f9b76c" = "#9a7660", "#b4552a" = "#4f3527", "#d9703a" = "#664636", "#f19748" = "#7d5a46", "#f8b76c" = "#9a7660", "#b5562b" = "#4f3527", "#d8733b" = "#664636", "#f09449" = "#7d5a46", "#f9b46d" = "#9a7660", "#b4562b" = "#4f3527", "#d9733b" = "#664636", "#f19449" = "#7d5a46", "#f8b46d" = "#9a7660" }
+
+[[animal.variant]]
+id = "tortie"
+colors = { "#b5562a" = "#33241c", "#d8733a" = "#433027", "#f09448" = "#563e32", "#f9b46c" = "#74574a", "#e4c6a6" = "#c25300", "#f2dcc2" = "#ce6b18", "#fff4e6" = "#d9a77a", "#ffffff" = "#d9d9d9", "#b4562a" = "#b5562a", "#d9733a" = "#d8733a", "#f19448" = "#f09448", "#f8b46c" = "#f9b46c", "#b7562a" = "#33241c", "#da733a" = "#433027", "#f29448" = "#563e32", "#fbb46c" = "#74574a", "#b6562a" = "#b5562a", "#db733a" = "#d8733a", "#f39448" = "#f09448", "#fab46c" = "#f9b46c", "#b5572a" = "#33241c", "#d8723a" = "#433027", "#f09548" = "#563e32", "#f9b56c" = "#74574a", "#b4572a" = "#b5562a", "#d9723a" = "#d8733a", "#f19548" = "#f09448", "#f8b56c" = "#f9b46c", "#b7572a" = "#33241c", "#da723a" = "#433027", "#f29548" = "#563e32", "#fbb56c" = "#74574a", "#b6572a" = "#b5562a", "#db723a" = "#d8733a", "#f39548" = "#f09448", "#fab56c" = "#f9b46c", "#b5542a" = "#33241c", "#d8713a" = "#433027", "#f09648" = "#563e32", "#b4542a" = "#b5562a", "#d9713a" = "#d8733a", "#f19648" = "#f09448", "#f8b66c" = "#f9b46c", "#b7542a" = "#33241c", "#da713a" = "#433027", "#f29648" = "#563e32", "#fbb66c" = "#74574a", "#b6542a" = "#b5562a", "#db713a" = "#d8733a", "#f39648" = "#f09448", "#fab66c" = "#f9b46c", "#b5552a" = "#33241c", "#d8703a" = "#433027", "#f09748" = "#563e32", "#f9b76c" = "#74574a", "#b4552a" = "#b5562a", "#d9703a" = "#d8733a", "#f19748" = "#f09448", "#f8b76c" = "#f9b46c", "#b5562b" = "#33241c", "#d8733b" = "#433027", "#f09449" = "#563e32", "#f9b46d" = "#74574a", "#b4562b" = "#b5562a", "#d9733b" = "#d8733a", "#f19449" = "#f09448", "#f8b46d" = "#f9b46c" }
+
 [[animal]]
 id = "frog"
 sheet = "animals/frog_sheet.png"
@@ -1693,6 +1817,30 @@ anchors = [
   { head = [16, 10], eyes = [16, 12], neck = [16, 20], body = [16, 24] },
   { head = [16, 9], eyes = [16, 11], neck = [16, 19], body = [16, 24] },
 ]
+
+[[animal.variant]]
+id = "green"
+colors = { "#4a8a2a" = "#4a8a2a", "#5fa636" = "#5fa636", "#7cc446" = "#7cc446", "#a6df6c" = "#a6df6c", "#e4c6a6" = "#e4c6a6", "#f2dcc2" = "#f2dcc2", "#fff4e6" = "#fff4e6" }
+
+[[animal.variant]]
+id = "tree"
+colors = { "#4a8a2a" = "#51a62b", "#5fa636" = "#6ac838", "#7cc446" = "#8cec4a", "#a6df6c" = "#aff56e", "#e4c6a6" = "#e4d8b0", "#f2dcc2" = "#f2eaca", "#fff4e6" = "#fffbea" }
+
+[[animal.variant]]
+id = "dart_blue"
+colors = { "#4a8a2a" = "#17479e", "#5fa636" = "#205ebe", "#7cc446" = "#2f7fe0", "#a6df6c" = "#57a7ee", "#e4c6a6" = "#0076db", "#f2dcc2" = "#3e95e9", "#fff4e6" = "#9cc8f5" }
+
+[[animal.variant]]
+id = "dart_red"
+colors = { "#4a8a2a" = "#9f2b16", "#5fa636" = "#bf321f", "#7cc446" = "#e2382e", "#a6df6c" = "#ef5659", "#e4c6a6" = "#db2708", "#f2dcc2" = "#e96145", "#fff4e6" = "#f5b0a0" }
+
+[[animal.variant]]
+id = "dart_gold"
+colors = { "#4a8a2a" = "#ad9e12", "#5fa636" = "#d0b91b", "#7cc446" = "#f6cf2a", "#a6df6c" = "#face54", "#e4c6a6" = "#e4bf48", "#f2dcc2" = "#f2d979", "#fff4e6" = "#fff3c0" }
+
+[[animal.variant]]
+id = "brown"
+colors = { "#4a8a2a" = "#71562c", "#5fa636" = "#886538", "#7cc446" = "#a07446", "#a6df6c" = "#cb9870", "#e4c6a6" = "#d3a766", "#f2dcc2" = "#e0c08b", "#fff4e6" = "#ecdcc0" }
 
 [[animal]]
 id = "penguin"
@@ -1975,6 +2123,30 @@ anchors = [
   { head = [16, 6], eyes = [16, 11], neck = [16, 19], body = [16, 24] },
 ]
 
+[[animal.variant]]
+id = "emperor"
+colors = { "#232849" = "#232849", "#2f3660" = "#2f3660", "#3e4777" = "#3e4777", "#5a6596" = "#5a6596", "#c3cbdb" = "#c3cbdb", "#e2e7f0" = "#e2e7f0", "#ffffff" = "#ffffff", "#d06a1c" = "#d06a1c", "#ec8b2c" = "#ec8b2c", "#f9ab3e" = "#f9ab3e", "#ffd27a" = "#ffd27a" }
+
+[[animal.variant]]
+id = "little_blue"
+colors = { "#232849" = "#284471", "#2f3660" = "#365c94", "#3e4777" = "#4a78b8", "#5a6596" = "#6491c8", "#c3cbdb" = "#c8d2e2", "#e2e7f0" = "#e4e9f2", "#ffffff" = "#ffffff", "#d06a1c" = "#d06a1c", "#ec8b2c" = "#ec8b2c", "#f9ab3e" = "#f9ab3e", "#ffd27a" = "#ffd27a" }
+
+[[animal.variant]]
+id = "adelie"
+colors = { "#232849" = "#1a1a22", "#2f3660" = "#24242e", "#3e4777" = "#30303c", "#5a6596" = "#4c4c60", "#c3cbdb" = "#c3cbdb", "#e2e7f0" = "#e2e7f0", "#ffffff" = "#ffffff", "#d06a1c" = "#c86877", "#ec8b2c" = "#e37d86", "#f9ab3e" = "#f08c8c", "#ffd27a" = "#ffbbb5" }
+
+[[animal.variant]]
+id = "rockhopper"
+colors = { "#232849" = "#242931", "#2f3660" = "#2f3641", "#3e4777" = "#3c4450", "#5a6596" = "#5f6a78", "#c3cbdb" = "#c3cbdb", "#e2e7f0" = "#e2e7f0", "#ffffff" = "#ffffff", "#d06a1c" = "#bb1b26", "#ec8b2c" = "#d42a2b", "#f9ab3e" = "#e0483a", "#ffd27a" = "#ff917c" }
+
+[[animal.variant]]
+id = "gentoo"
+colors = { "#232849" = "#1b1f27", "#2f3660" = "#242934", "#3e4777" = "#2e3440", "#5a6596" = "#525b6c", "#c3cbdb" = "#c3cbdb", "#e2e7f0" = "#e2e7f0", "#ffffff" = "#ffffff", "#d06a1c" = "#d53608", "#ec8b2c" = "#f25617", "#f9ab3e" = "#ff7a2a", "#ffd27a" = "#ffae6b" }
+
+[[animal.variant]]
+id = "chick"
+colors = { "#232849" = "#414146", "#2f3660" = "#55555c", "#3e4777" = "#6a6a72", "#5a6596" = "#8a8a92", "#c3cbdb" = "#a6abb6", "#e2e7f0" = "#bec3cc", "#ffffff" = "#d6d9e0", "#d06a1c" = "#2f3139", "#ec8b2c" = "#363740", "#f9ab3e" = "#3a3a44", "#ffd27a" = "#e7e5ff" }
+
 [[animal]]
 id = "slime"
 sheet = "animals/slime_sheet.png"
@@ -2255,6 +2427,30 @@ anchors = [
   { head = [16, 13], eyes = [16, 19], neck = [16, 23], body = [16, 26] },
   { head = [16, 12], eyes = [16, 18], neck = [16, 23], body = [16, 26] },
 ]
+
+[[animal.variant]]
+id = "lilac"
+colors = { "#6a4aa6" = "#6a4aa6", "#8566c4" = "#8566c4", "#a384de" = "#a384de", "#c5aaf2" = "#c5aaf2" }
+
+[[animal.variant]]
+id = "green"
+colors = { "#6a4aa6" = "#349f32", "#8566c4" = "#50bb4c", "#a384de" = "#6cd46a", "#c5aaf2" = "#97ee98" }
+
+[[animal.variant]]
+id = "blue"
+colors = { "#6a4aa6" = "#1a5db3", "#8566c4" = "#377ed4", "#a384de" = "#5a9cf0", "#c5aaf2" = "#87b6f9" }
+
+[[animal.variant]]
+id = "pink"
+colors = { "#6a4aa6" = "#b54b86", "#8566c4" = "#d669a7", "#a384de" = "#f28ac4", "#c5aaf2" = "#faabd5" }
+
+[[animal.variant]]
+id = "honey"
+colors = { "#6a4aa6" = "#b57603", "#8566c4" = "#d69220", "#a384de" = "#f2b444", "#c5aaf2" = "#facf76" }
+
+[[animal.variant]]
+id = "water"
+colors = { "#6a4aa6" = "#209aa5", "#8566c4" = "#3abac2", "#a384de" = "#5ad2dc", "#c5aaf2" = "#89e6f1" }
 
 # ---------- Accessories (gifts only) ----------
 

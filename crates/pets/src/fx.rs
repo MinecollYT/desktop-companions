@@ -641,8 +641,20 @@ impl Fx {
 }
 
 /// Colors from the mod definition (invalid ones are ignored).
+#[cfg(test)]
 pub fn colors(list: &[String]) -> Vec<u32> {
-    list.iter().filter_map(|c| companion_core::parse_color(c)).map(|[r, g, b, a]| premul(r, g, b, a)).collect()
+    colors_recolored(list, &companion_core::Recolor::default())
+}
+
+/// Colors from the mod definition in the pet's color variant (invalid ones are ignored).
+pub fn colors_recolored(list: &[String], rc: &companion_core::Recolor) -> Vec<u32> {
+    list.iter()
+        .filter_map(|c| companion_core::parse_color(c))
+        .map(|[r, g, b, a]| {
+            let (r, g, b) = rc.map(r, g, b);
+            premul(r, g, b, a)
+        })
+        .collect()
 }
 
 /// Drip for the slime trail: 1x2 in the color of the bottom row of the thickest tile.

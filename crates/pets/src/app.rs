@@ -18,8 +18,9 @@ use companion_core::behavior::State;
 use companion_core::mods::{AnimDef, Slot, View};
 use companion_core::{
     Action, Anim, AnimalDef, Catalog, Rarity, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
-    Segment, SoundEvent, StatKind, paths, timers,
+    Recolor, Segment, SoundEvent, StatKind, paths, timers,
 };
+use companion_core::config::PetConfig;
 use desktop::{EscHold, Fullscreen, InputWatcher, Monitor, SurfaceWatcher, WindowId};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::UI::Shell::*;
@@ -615,14 +616,43 @@ impl App {
         (x as f32, (w.top + w.height() / 3) as f32)
     }
 
-    /// Footprint set of a species (images, particles), resolved once per species.
-    fn foot_for(&mut self, id: &str) -> Rc<FootFx> {
-        if let Some(f) = self.foots.get(id) {
+    /// Color table of a pet: its variant (empty = original) plus its tint if color jitter is on.
+    fn recolor_for(&self, id: &str, pc: &PetConfig) -> Recolor {
+        let tint = self.cfg.color_jitter.then_some(pc.tint);
+        self.catalog.animal(id).map(|a| Recolor::new(a, &pc.variant, tint)).unwrap_or_default()
+    }
+
+    /// Sheet in the pet's colors (palette swap once here, never in the frame path). Pets with the
+    /// same colors share it; the frame data is shared with the species sheet anyway.
+    fn pet_sheet(&mut self, id: &str, base: &Rc<Sheet>, rc: &Recolor) -> Rc<Sheet> {
+        if rc.is_empty() {
+            return base.clone();
+        }
+        let key = format!("{id}#{:x}", rc.key());
+        if let Some(s) = self.sheets.get(&key) {
+            return s.clone();
+        }
+        let s = Rc::new(base.recolored(rc));
+        self.sheets.insert(key, s.clone());
+        s
+    }
+
+    /// Footprint set of a species in the pet's colors (images, particles), resolved once per color table.
+    fn foot_for(&mut self, id: &str, rc: &Recolor) -> Rc<FootFx> {
+        let key = if rc.is_empty() { id.to_string() } else { format!("{id}#{:x}", rc.key()) };
+        if let Some(f) = self.foots.get(&key) {
             return f.clone();
         }
         let def = self.catalog.animal(id).map(|a| (a.footprint.clone(), a.base_dir.clone()));
         let (fp, base) = def.unwrap_or_default();
-        let mut sprites: Vec<Rc<Image>> = fp.sprites().iter().filter_map(|s| self.image(base.as_deref(), s)).collect();
+        let mut sprites: Vec<Rc<Image>> = if rc.is_empty() {
+            fp.sprites().iter().filter_map(|s| self.image(base.as_deref(), s)).collect()
+        } else {
+            fp.sprites()
+                .iter()
+                .filter_map(|s| assets::load(base.as_deref(), s).and_then(|b| Image::from_png_recolored(&b, rc)).map(Rc::new))
+                .collect()
+        };
         if sprites.is_empty()
             && let Some(img) = self.image(None, "items/footprint.png")
         {
@@ -632,9 +662,9 @@ impl App {
         let drip = (trail && !fp.variants.is_empty())
             .then(|| sprites.iter().max_by_key(|i| i.h).map(|i| Rc::new(fx::drip_from(i))))
             .flatten();
-        let parts = fp.particles.as_ref().map(|p| PartSpec { kind: p.kind, colors: fx::colors(&p.colors), count: p.count });
+        let parts = fp.particles.as_ref().map(|p| PartSpec { kind: p.kind, colors: fx::colors_recolored(&p.colors, rc), count: p.count });
         let f = Rc::new(FootFx { sprites, single: !fp.variants.is_empty(), trail, spacing: fp.spacing, parts, drip });
-        self.foots.insert(id.to_string(), f.clone());
+        self.foots.insert(key, f.clone());
         f
     }
 
@@ -643,11 +673,13 @@ impl App {
         let want: Vec<_> = self.cfg.pets.clone();
         self.pets.truncate(want.len());
         for (i, pc) in want.iter().enumerate() {
-            let (sheet, id) = self.sheet_for(&pc.animal);
+            let (base, id) = self.sheet_for(&pc.animal);
+            let rc = self.recolor_for(&id, pc);
+            let sheet = self.pet_sheet(&id, &base, &rc);
             let layers = self.layers_for(&pc.accessories);
             let speed = self.catalog.animal(&id).map_or(1.0, |a| a.speed);
             let spacing = self.catalog.animal(&id).map_or(10.0, |a| a.footprint.spacing);
-            let foot = self.foot_for(&id);
+            let foot = self.foot_for(&id, &rc);
             let contacts = !foot.trail && self.catalog.animal(&id).is_some_and(|a| a.anims.get("walk").is_some_and(|w| !w.contact.is_empty()));
             if let Some(p) = self.pets.get_mut(i)
                 && p.animal == id
@@ -711,6 +743,9 @@ impl App {
                 self.pets.push(rt);
             }
         }
+        // drop color variants no pet uses any more (species sheets stay cached)
+        self.sheets.retain(|k, v| !k.contains('#') || Rc::strong_count(v) > 1);
+        self.foots.retain(|k, v| !k.contains('#') || Rc::strong_count(v) > 1);
         self.sync_decor();
         self.wake();
     }
@@ -1980,7 +2015,8 @@ impl App {
             }
             Cmd::AddPet(_) if self.cfg.pets.len() >= companion_core::config::MAX_PETS => {}
             Cmd::AddPet(animal) => {
-                self.cfg.pets.push(companion_core::config::PetConfig { animal, ..Default::default() });
+                let pc = PetConfig::new_random(&animal, &self.catalog, &mut self.rng);
+                self.cfg.pets.push(pc);
                 self.save_config(|c, me| c.pets = me.pets.clone());
                 self.reconcile_pets();
             }

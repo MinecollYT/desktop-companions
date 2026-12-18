@@ -165,6 +165,22 @@ pub const MAX_FRAMES: u32 = 64;
 pub const MAX_ROWS: u32 = 256;
 pub const MAX_VARIANTS: usize = 16;
 pub const MAX_PARTICLES_PER_STEP: u32 = 16;
+/// Color variants per pet and colors per variant (palette of a sheet has at most 256 entries).
+pub const MAX_COLOR_VARIANTS: usize = 32;
+pub const MAX_VARIANT_COLORS: usize = 256;
+
+/// Color variant of a pet: palette swap of the sheet (see `variant::Recolor`).
+/// The first variant of a pet is its original look.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct ColorVariant {
+    pub id: String,
+    /// Empty = "variant.<animal>.<id>"
+    pub name_key: String,
+    /// Source color -> target color ("#rrggbb"). Applies to the sheet, the footprint sprites and the
+    /// particle colors. Colors not listed (eyes, cheeks, props ...) stay as they are.
+    pub colors: BTreeMap<String, String>,
+}
 
 /// Footprint trail of a pet. Sprite drawn facing right (the app mirrors it for left), x-center on the
 /// pet position.
@@ -275,6 +291,9 @@ pub struct AnimalDef {
     pub sounds: BTreeMap<String, Vec<String>>,
     /// Footprint trail. Missing = generic `items/footprint.png`.
     pub footprint: FootprintDef,
+    /// Color variants (`[[animal.variant]]`). Empty = only the colors of the sheet.
+    #[serde(rename = "variant")]
+    pub variants: Vec<ColorVariant>,
     #[serde(skip)]
     pub base_dir: Option<PathBuf>,
 }
@@ -291,6 +310,7 @@ impl Default for AnimalDef {
             anims: BTreeMap::new(),
             sounds: BTreeMap::new(),
             footprint: FootprintDef::default(),
+            variants: Vec::new(),
             base_dir: None,
         }
     }
@@ -309,6 +329,11 @@ impl AnimalDef {
             .get((frame as usize).min(a.anchors.len().saturating_sub(1)))
             .and_then(|f| f.get(slot))
             .or_else(|| self.default_anchors.get(slot))
+    }
+
+    /// Color variant by ID, fallback: the first one (original look). `None` without variants.
+    pub fn variant(&self, id: &str) -> Option<&ColorVariant> {
+        self.variants.iter().find(|v| v.id == id).or(self.variants.first())
     }
 
     /// View of an animation (fallback like `anim`).
@@ -342,12 +367,24 @@ impl AnimalDef {
         for list in self.sounds.values_mut() {
             list.truncate(MAX_VARIANTS);
         }
+        self.variants.retain(|v| !v.id.is_empty());
+        self.variants.truncate(MAX_COLOR_VARIANTS);
+        for v in &mut self.variants {
+            while v.colors.len() > MAX_VARIANT_COLORS {
+                v.colors.pop_last();
+            }
+        }
     }
 
     fn fill_standard(&mut self) {
         self.sanitize();
         if self.name_key.is_empty() {
             self.name_key = format!("animal.{}", self.id);
+        }
+        for v in &mut self.variants {
+            if v.name_key.is_empty() {
+                v.name_key = format!("variant.{}.{}", self.id, v.id);
+            }
         }
         // Later-appended animations: if missing, an old sheet (without this row) uses
         // the fallback animation instead of an empty row.

@@ -74,6 +74,9 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
 - Ocho animales: alienígena, pato, cangrejo, Claude, gato, rana, pingüino y slime. Pixel art
   original de 32x32, escalado en pasos enteros para que los píxeles se vean nítidos. 17
   animaciones cada uno, vista frontal, lateral y trasera.
+- Variantes de color: seis por animal (siete para el gato), una al azar para cada compañero
+  nuevo, cambiable por compañero en el Armario. Además cada compañero tiene un tono un poco
+  distinto (se puede desactivar).
 - Hasta 100 compañeros a la vez, en cualquier combinación. Se notan entre sí y se encuentran.
 - El tamaño se puede cambiar en los ajustes.
 
@@ -151,8 +154,8 @@ lo aplican sin reiniciar.
 
 | Pestaña | Contenido |
 |---|---|
-| Mascotas | Animales y cuántos de cada uno, tamaño |
-| Armario | Accesorios por compañero, tienda de comida, juguetes y decoración |
+| Mascotas | Animales y cuántos de cada uno, tamaño, ligera variación de color por compañero |
+| Armario | Color y accesorios por compañero, tienda de comida, juguetes y decoración |
 | Comportamiento | Interruptores de movimiento, humor, ratón y caos, carpeta de imágenes, textos propios de las notas adhesivas |
 | Concentración | Temporizador de concentración, alarmas, recordatorios |
 | Sonido | Sonidos de los animales, volumen |
@@ -180,6 +183,9 @@ formato que las definiciones integradas en [crates/core/builtin/builtin.toml](cr
 
 - `[[animal]]`: una hoja de sprites (PNG, fotogramas de 32x32, una fila por animación), puntos de
   anclaje para accesorios, sonidos y huellas.
+- `[[animal.variant]]`: variantes de color de un animal, una tabla de color de origen a color
+  de destino para la hoja de sprites, las huellas y las partículas. Los nombres van en
+  `lang/*.toml` como `variant.<animal>.<id>`.
 - `[[item]]`: accesorios (ranura cabeza, ojos, cuello o cuerpo), comida, juguetes y decoración, con
   rareza y precio.
 - `[[achievement]]`: una estadística y un umbral.

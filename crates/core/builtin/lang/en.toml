@@ -26,6 +26,71 @@ frog = "Frog"
 penguin = "Penguin"
 slime = "Slime"
 
+[variant.alien]
+mint = "Mint"
+lime = "Green"
+sky = "Blue"
+violet = "Purple"
+pink = "Pink"
+grey = "Grey"
+
+[variant.duck]
+white = "White"
+chick = "Duckling"
+mallard = "Mallard"
+khaki = "Brown"
+cayuga = "Cayuga"
+swedish = "Swedish"
+
+[variant.crab]
+coral = "Coral"
+blue = "Blue"
+shore = "Olive"
+sand = "Sand"
+halloween = "Purple"
+deep_red = "Deep red"
+
+[variant.claude]
+terracotta = "Terracotta"
+peach = "Peach"
+clay = "Clay"
+rust = "Rust"
+brick = "Brick"
+copper = "Copper"
+
+[variant.cat]
+ginger = "Ginger"
+grey_tabby = "Grey tabby"
+tuxedo = "Tuxedo"
+white = "White"
+calico = "Calico"
+siamese = "Siamese"
+tortie = "Tortoiseshell"
+
+[variant.frog]
+green = "Green"
+tree = "Tree frog"
+dart_blue = "Blue dart"
+dart_red = "Red dart"
+dart_gold = "Yellow dart"
+brown = "Toad"
+
+[variant.penguin]
+emperor = "Emperor"
+little_blue = "Little blue"
+adelie = "Adelie"
+rockhopper = "Rockhopper"
+gentoo = "Gentoo"
+chick = "Chick"
+
+[variant.slime]
+lilac = "Purple"
+green = "Green"
+blue = "Blue"
+pink = "Pink"
+honey = "Honey"
+water = "Water"
+
 [rarity]
 common = "Common"
 uncommon = "Uncommon"
@@ -212,6 +277,7 @@ max = "Maximum 100 pets"
 size = "Size"
 selected = "selected"
 not_selected = "not selected"
+color_jitter = "Each pet slightly different in color"
 
 [ui.wardrobe]
 title = "Wardrobe: {name}"
@@ -226,6 +292,8 @@ food = "Food"
 toy = "Toys"
 decor = "Decor"
 stock = "Stock: {n}"
+color = "Color"
+color_hint = "New pets get a random color."
 
 [ui.behavior]
 mood = "Mood"

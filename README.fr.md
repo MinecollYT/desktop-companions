@@ -75,6 +75,9 @@
 - Huit animaux : alien, canard, crabe, Claude, chat, grenouille, pingouin et slime. Pixel art 32x32
   original, mis à l’échelle par paliers entiers pour que les pixels restent nets. 17 animations
   chacun, vue de face, de côté et de dos.
+- Variantes de couleur : six par animal (sept pour le chat), une au hasard pour chaque nouveau
+  compagnon, modifiable par compagnon dans la Garde-robe. Chaque compagnon a aussi une teinte
+  légèrement différente (désactivable).
 - Jusqu’à 100 compagnons à la fois, dans n’importe quel mélange. Ils se remarquent et se retrouvent.
 - La taille se règle dans les paramètres.
 
@@ -155,8 +158,8 @@ enregistrée aussitôt et les compagnons la prennent en compte sans redémarrage
 
 | Onglet | Contenu |
 |---|---|
-| Animaux | Animaux et nombre de chaque, taille |
-| Garde-robe | Accessoires par compagnon, boutique de nourriture, jouets et décoration |
+| Animaux | Animaux et nombre de chaque, taille, légère variation de couleur par compagnon |
+| Garde-robe | Couleur et accessoires par compagnon, boutique de nourriture, jouets et décoration |
 | Comportement | Interrupteurs de mouvement, humeur, souris et chaos, dossier d’images, textes personnalisés des notes adhésives |
 | Concentration | Minuteur de concentration, alarmes, rappels |
 | Son | Sons des animaux, volume |
@@ -185,6 +188,9 @@ utilise le même format que les définitions intégrées dans [crates/core/built
 
 - `[[animal]]` : une feuille de sprites (PNG, images de 32x32, une ligne par animation), points
   d’ancrage pour les accessoires, les sons et les empreintes.
+- `[[animal.variant]]` : variantes de couleur d’un animal, une table couleur source vers couleur
+  cible pour la feuille de sprites, les empreintes et les particules. Les noms vont dans
+  `lang/*.toml` sous `variant.<animal>.<id>`.
 - `[[item]]` : accessoires (emplacement tête, yeux, cou ou corps), nourriture, jouets et
   décoration, avec rareté et prix.
 - `[[achievement]]` : une statistique et un seuil.

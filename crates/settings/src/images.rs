@@ -1,7 +1,7 @@
 //! Sprite loading: decode the PNG, crop the first frame, upscale it by an integer factor
 //! with nearest-neighbor on the CPU (gpui samples linearly) and store it once as a RenderImage.
 
-use companion_core::Catalog;
+use companion_core::{Catalog, Recolor};
 use gpui::{Pixels, RenderImage, px};
 use image::{Frame, RgbaImage};
 use std::collections::HashMap;
@@ -22,6 +22,10 @@ pub struct Sprites {
     pub animals: HashMap<String, Sprite>,
     /// Animal ID -> small image (achievements, wardrobe header)
     pub animals_small: HashMap<String, Sprite>,
+    /// (animal ID, variant ID) -> image in that color variant (wardrobe color tiles)
+    pub variants: HashMap<(String, String), Sprite>,
+    /// (animal ID, variant ID) -> small image in that color variant (wardrobe header)
+    pub variants_small: HashMap<(String, String), Sprite>,
     /// Item ID -> image (missing if there is no artwork yet)
     pub items: HashMap<String, Sprite>,
     /// App icon (monitor cat) for the title bar
@@ -45,6 +49,21 @@ fn decode(path: &Path, frame: u32) -> Option<RgbaImage> {
     }
     let f = frame.min(img.width()).min(img.height()).max(1);
     Some(image::imageops::crop_imm(&img, 0, 0, f, f).to_image())
+}
+
+/// Image in the colors of a variant (straight RGBA, exact).
+fn recolor(src: &RgbaImage, rc: &Recolor) -> RgbaImage {
+    let mut out = src.clone();
+    if rc.is_empty() {
+        return out;
+    }
+    for p in out.pixels_mut() {
+        if p.0[3] != 0 {
+            let (r, g, b) = rc.map(p.0[0], p.0[1], p.0[2]);
+            p.0 = [r, g, b, p.0[3]];
+        }
+    }
+    out
 }
 
 /// Upscale to the integer multiple that comes closest to `logical` at `scale`.
@@ -71,8 +90,15 @@ impl Sprites {
         for a in &catalog.animals {
             let base = a.base_dir.clone().unwrap_or_else(|| assets.clone());
             if let Some(img) = decode(&base.join(&a.sheet), a.frame_size) {
-                s.animals.insert(a.id.clone(), upscale(&img, 96.0, scale));
-                s.animals_small.insert(a.id.clone(), upscale(&img, 40.0, scale));
+                // shown in the original colors (first variant)
+                let orig = recolor(&img, &Recolor::new(a, "", None));
+                s.animals.insert(a.id.clone(), upscale(&orig, 96.0, scale));
+                s.animals_small.insert(a.id.clone(), upscale(&orig, 40.0, scale));
+                for v in &a.variants {
+                    let im = recolor(&img, &Recolor::new(a, &v.id, None));
+                    s.variants.insert((a.id.clone(), v.id.clone()), upscale(&im, 48.0, scale));
+                    s.variants_small.insert((a.id.clone(), v.id.clone()), upscale(&im, 40.0, scale));
+                }
             }
         }
         for it in &catalog.items {

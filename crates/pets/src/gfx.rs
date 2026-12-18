@@ -2,6 +2,9 @@
 //! nearest-neighbor scaling. Platform independent (testable).
 
 use std::io::Cursor;
+use std::rc::Rc;
+
+use companion_core::Recolor;
 
 /// Pixel as u32 = 0xAARRGGBB (in memory B, G, R, A), premultiplied.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +51,15 @@ impl Image {
 
     /// PNG (any color type, 8/16 bit) to premultiplied BGRA.
     pub fn from_png(bytes: &[u8]) -> Option<Image> {
+        Self::from_png_recolored(bytes, &Recolor::default())
+    }
+
+    /// Like `from_png`, colors swapped before premultiplying (exact also for half-transparent pixels).
+    pub fn from_png_recolored(bytes: &[u8], rc: &Recolor) -> Option<Image> {
+        let pm = |r: u8, g: u8, b: u8, a: u8| {
+            let (r, g, b) = if a == 0 || rc.is_empty() { (r, g, b) } else { rc.map(r, g, b) };
+            premul(r, g, b, a)
+        };
         let mut dec = png::Decoder::new(Cursor::new(bytes));
         dec.set_transformations(png::Transformations::normalize_to_color8());
         let mut reader = dec.read_info().ok()?;
@@ -69,10 +81,10 @@ impl Image {
             let row = &data[y * stride..y * stride + w as usize * bpp];
             for p in row.chunks_exact(bpp) {
                 px.push(match bpp {
-                    1 => premul(p[0], p[0], p[0], 255),
-                    2 => premul(p[0], p[0], p[0], p[1]),
-                    3 => premul(p[0], p[1], p[2], 255),
-                    _ => premul(p[0], p[1], p[2], p[3]),
+                    1 => pm(p[0], p[0], p[0], 255),
+                    2 => pm(p[0], p[0], p[0], p[1]),
+                    3 => pm(p[0], p[1], p[2], 255),
+                    _ => pm(p[0], p[1], p[2], p[3]),
                 });
             }
         }
@@ -93,10 +105,25 @@ impl Image {
 }
 
 /// Pixel storage of a sheet: paletted (1 byte per pixel) with at most 256 colors.
+/// The index data is shared between color variants; each variant only has its own palette.
 #[derive(Clone, Debug)]
 enum Pix {
-    Pal { idx: Vec<u8>, pal: Vec<u32> },
-    Full(Vec<u32>),
+    Pal { idx: Rc<[u8]>, pal: Vec<u32> },
+    Full(Rc<[u32]>),
+}
+
+/// Swap the color of a premultiplied pixel (exact for opaque pixels, sheets have only 0/255 alpha).
+fn recolor_px(p: u32, rc: &Recolor) -> u32 {
+    let a = p >> 24;
+    if a == 0 {
+        return p;
+    }
+    let un = |s: u32| (((p >> s) & 0xFF) * 255 + a / 2) / a;
+    let rgb = un(16).min(255) << 16 | un(8).min(255) << 8 | un(0).min(255);
+    match rc.get(rgb) {
+        Some(c) => premul((c >> 16) as u8, (c >> 8) as u8, c as u8, a as u8),
+        None => p,
+    }
 }
 
 /// Sprite sheet: row = animation, column = frame, square frames (`fs`).
@@ -109,9 +136,9 @@ pub struct Sheet {
     /// Empty pixel rows below the feet (from idle frame 0).
     pub foot: u32,
     /// Frames per row up to the first empty cell (0 = row empty).
-    used: Vec<u32>,
+    used: Rc<[u32]>,
     /// Per frame (row * cols + column): left and right occupied column in the frame.
-    bbox: Vec<(u8, u8)>,
+    bbox: Rc<[(u8, u8)]>,
 }
 
 impl Sheet {
@@ -135,19 +162,34 @@ impl Sheet {
             }
             idx.push(i as u8);
         }
-        let pix = if full { Pix::Full(img.px) } else { Pix::Pal { idx, pal } };
-        let mut s = Sheet { w: img.w, h: img.h, pix, fs, foot, used: Vec::new(), bbox: Vec::new() };
+        let pix = if full { Pix::Full(img.px.into()) } else { Pix::Pal { idx: idx.into(), pal } };
+        let mut s = Sheet { w: img.w, h: img.h, pix, fs, foot, used: Rc::from([]), bbox: Rc::from([]) };
         s.used = (0..s.rows()).map(|r| (0..s.cols()).take_while(|&c| s.col_has_content(r, c)).count() as u32).collect();
+        let mut bbox = Vec::with_capacity((s.rows() * s.cols()) as usize);
         for r in 0..s.rows() {
             for c in 0..s.cols() {
                 let (x0, y0) = (c * fs, r * fs);
                 let has = |x: u32| (y0..y0 + fs).any(|y| s.get(x0 + x, y) >> 24 != 0);
                 let l = (0..fs).find(|&x| has(x)).unwrap_or(0);
                 let rr = (0..fs).rev().find(|&x| has(x)).unwrap_or(fs - 1);
-                s.bbox.push((l as u8, rr as u8));
+                bbox.push((l as u8, rr as u8));
             }
         }
+        s.bbox = bbox.into();
         s
+    }
+
+    /// Color variant of this sheet: for paletted sheets only a new palette (indices, frame data
+    /// shared), otherwise a recolored copy. Called once per pet on creation/config change.
+    pub fn recolored(&self, rc: &Recolor) -> Sheet {
+        if rc.is_empty() {
+            return self.clone();
+        }
+        let pix = match &self.pix {
+            Pix::Pal { idx, pal } => Pix::Pal { idx: idx.clone(), pal: pal.iter().map(|&p| recolor_px(p, rc)).collect() },
+            Pix::Full(px) => Pix::Full(px.iter().map(|&p| recolor_px(p, rc)).collect()),
+        };
+        Sheet { pix, ..self.clone() }
     }
 
     #[inline]
@@ -314,6 +356,34 @@ mod tests {
         for (name, bytes) in crate::assets::EMBEDDED.iter().filter(|(n, _)| n.ends_with(".png")) {
             assert!(Image::from_png(bytes).is_some(), "{name}");
         }
+    }
+
+    #[test]
+    fn recolor_swaps_palette_and_shares_indices() {
+        let mut img = Image::new(2, 1);
+        img.px = vec![0xFFF0_9448, 0xFF2A_2236];
+        let s = Sheet::new(img, 1);
+        let def = companion_core::AnimalDef {
+            id: "t".into(),
+            variants: vec![companion_core::ColorVariant {
+                id: "v".into(),
+                colors: [("#f09448".to_string(), "#9aa0ab".to_string())].into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let rc = Recolor::new(&def, "v", None);
+        let v = s.recolored(&rc);
+        assert_eq!(v.get(0, 0), 0xFF9A_A0AB);
+        assert_eq!(v.get(1, 0), 0xFF2A_2236, "eye color stays");
+        assert_eq!(s.get(0, 0), 0xFFF0_9448, "original untouched");
+        match (&s.pix, &v.pix) {
+            (Pix::Pal { idx: a, .. }, Pix::Pal { idx: b, .. }) => assert!(Rc::ptr_eq(a, b)),
+            _ => panic!("not paletted"),
+        }
+        // half transparent PNG pixel: swapped before premultiplying
+        let img = Image::from_png_recolored(&png_bytes(1, 1, &[0xf0, 0x94, 0x48, 128]), &rc).unwrap();
+        assert_eq!(img.px[0], premul(0x9a, 0xa0, 0xab, 128));
     }
 
     #[test]

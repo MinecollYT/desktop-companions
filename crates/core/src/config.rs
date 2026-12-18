@@ -19,6 +19,8 @@ pub struct Config {
     pub hold_esc_quit_secs: f32,
     pub hide_on_fullscreen: bool,
     pub multi_monitor: bool,
+    /// Every pet gets its own slight color deviation (`PetConfig::tint`).
+    pub color_jitter: bool,
     pub pets: Vec<PetConfig>,
     pub sound: SoundCfg,
     pub movement: MovementCfg,
@@ -58,6 +60,23 @@ pub struct PetConfig {
     pub name: String,
     /// Equipped accessory IDs (one per slot).
     pub accessories: Vec<String>,
+    /// Color variant ID. Empty (configs from older versions) = the animal's original look.
+    pub variant: String,
+    /// Own slight color deviation (hue degrees, saturation, value), rolled once when the pet is
+    /// created. Applied while `Config::color_jitter` is on.
+    pub tint: [f32; 3],
+}
+
+impl PetConfig {
+    /// New pet with a random color variant and tint.
+    pub fn new_random(animal: &str, catalog: &crate::Catalog, rng: &mut crate::Rng) -> PetConfig {
+        PetConfig {
+            animal: animal.into(),
+            variant: crate::variant::random_variant(catalog, animal, rng),
+            tint: crate::variant::random_tint(rng),
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -197,6 +216,7 @@ impl Default for Config {
             hold_esc_quit_secs: 2.0,
             hide_on_fullscreen: true,
             multi_monitor: true,
+            color_jitter: true,
             pets: vec![PetConfig { animal: "duck".into(), ..Default::default() }],
             sound: SoundCfg::default(),
             movement: MovementCfg::default(),
@@ -215,7 +235,7 @@ impl Default for Config {
 
 impl Default for PetConfig {
     fn default() -> Self {
-        PetConfig { animal: "duck".into(), name: String::new(), accessories: Vec::new() }
+        PetConfig { animal: "duck".into(), name: String::new(), accessories: Vec::new(), variant: String::new(), tint: [0.0; 3] }
     }
 }
 
@@ -331,6 +351,11 @@ impl Config {
         // pet limit (user decision, see docs/benchmarks.md)
         self.pets.truncate(MAX_PETS);
         let fin = |v: f32, d: f32| if v.is_finite() { v } else { d };
+        for p in &mut self.pets {
+            for (t, m) in p.tint.iter_mut().zip(crate::variant::TINT_MAX) {
+                *t = fin(*t, 0.0).clamp(-m, m);
+            }
+        }
         self.scale = fin(self.scale, 2.0).clamp(0.5, 8.0);
         self.sound.volume = fin(self.sound.volume, 0.6).clamp(0.0, 1.0);
         self.hold_esc_quit_secs = fin(self.hold_esc_quit_secs, 2.0).clamp(0.0, 30.0);
@@ -377,7 +402,13 @@ mod tests {
         c.language = "en".into();
         c.scale = 3.0;
         c.chaos.drag_windows = true;
-        c.pets.push(PetConfig { animal: "crab".into(), name: "Kurt".into(), accessories: vec!["tophat".into()] });
+        c.pets.push(PetConfig {
+            animal: "crab".into(),
+            name: "Kurt".into(),
+            accessories: vec!["tophat".into()],
+            variant: "blue".into(),
+            tint: [1.5, -0.02, 0.03],
+        });
         c.alarms.push(Alarm { label: "Pause".into(), at_unix: 1_700_000_000, repeat_daily: true, enabled: true });
         let s = c.to_toml();
         let back = Config::from_toml(&s).unwrap();
@@ -404,6 +435,26 @@ mod tests {
         c.focus.until_unix = Some(1_700_000_000);
         let back = Config::from_toml(&c.to_toml()).unwrap();
         assert_eq!(back.focus.until_unix, Some(1_700_000_000));
+    }
+
+    #[test]
+    fn old_pets_without_variant_load() {
+        let c = Config::from_toml("[[pets]]\nanimal = \"cat\"\naccessories = [\"tophat\"]\n").unwrap();
+        assert_eq!(c.pets[0].variant, "");
+        assert_eq!(c.pets[0].tint, [0.0; 3]);
+        assert!(c.color_jitter);
+        let c = Config::from_toml("[[pets]]\nanimal = \"cat\"\ntint = [500.0, -9.0, 0.01]\n").unwrap();
+        assert_eq!(c.pets[0].tint, [30.0, -0.3, 0.01]);
+    }
+
+    #[test]
+    fn new_random_pet_rolls_variant_and_tint() {
+        let cat = crate::Catalog::builtin();
+        let mut rng = crate::Rng::new(3);
+        let p = PetConfig::new_random("duck", &cat, &mut rng);
+        assert_eq!(p.animal, "duck");
+        assert!(cat.animal("duck").unwrap().variants.iter().any(|v| v.id == p.variant));
+        assert!(p.tint.iter().any(|t| *t != 0.0));
     }
 
     #[test]

@@ -75,6 +75,9 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
 - Acht Tiere: Alien, Ente, Krabbe, Claude, Katze, Frosch, Pinguin und Schleim. Eigene
   32x32-Pixel-Art, in ganzen Stufen skaliert, damit die Pixel scharf bleiben. Je 17 Animationen,
   Ansicht von vorn, von der Seite und von hinten.
+- Farbvarianten: sechs pro Tier (sieben bei der Katze), jeder neue Begleiter bekommt eine
+  zufällige, in der Garderobe pro Begleiter umstellbar. Dazu ist jeder Begleiter leicht anders
+  getönt (abschaltbar).
 - Bis zu 100 Begleiter gleichzeitig, beliebig gemischt. Sie bemerken sich gegenseitig und treffen
   sich.
 - Größe in den Einstellungen änderbar.
@@ -156,8 +159,8 @@ nur Speicher, solange das Fenster offen ist. Jede Änderung wird sofort gespeich
 
 | Reiter | Inhalt |
 |---|---|
-| Tiere | Tiere und Anzahl pro Tier, Größe |
-| Garderobe | Accessoires pro Begleiter, Shop für Futter, Spielzeug und Deko |
+| Tiere | Tiere und Anzahl pro Tier, Größe, leichte Farbabweichung pro Begleiter |
+| Garderobe | Farbe und Accessoires pro Begleiter, Shop für Futter, Spielzeug und Deko |
 | Verhalten | Schalter für Bewegung, Laune, Maus und Chaos, Bilderordner, eigene Notizzettel-Texte |
 | Fokus | Fokus-Timer, Wecker, Erinnerungen |
 | Sound | Tiergeräusche, Lautstärke |
@@ -186,6 +189,8 @@ dasselbe wie bei den eingebauten Definitionen in
 
 - `[[animal]]`: ein Sprite-Sheet (PNG, 32x32-Frames, eine Zeile pro Animation), Ankerpunkte für
   Accessoires, Sounds und Fußspuren.
+- `[[animal.variant]]`: Farbvarianten eines Tiers, eine Tabelle Quellfarbe zu Zielfarbe für
+  Sprite-Sheet, Fußspuren und Partikel. Namen kommen als `variant.<tier>.<id>` in `lang/*.toml`.
 - `[[item]]`: Accessoires (Platz Kopf, Augen, Hals oder Körper), Futter, Spielzeug und Deko, mit
   Seltenheit und Preis.
 - `[[achievement]]`: eine Statistik und ein Schwellenwert.
