@@ -1,0 +1,9 @@
+target/
+**/*.rs.bk
+*.pdb
+*.log
+.vs/
+.vscode/
+.idea/
+*.tmp
+Thumbs.db

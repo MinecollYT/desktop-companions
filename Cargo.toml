@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/pets", "crates/settings"]
+# crates/core und crates/desktop werden parallel gebaut und nach Integration aufgenommen.
+exclude = ["crates/core", "crates/desktop", "prototypes"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false
+
+# Tierprozess: auf Groesse optimiert (kein Hot-Path, der opt-level 3 braucht)
+[profile.release.package.pets]
+opt-level = "s"
