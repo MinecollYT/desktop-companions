@@ -14,7 +14,7 @@ sheet = "animals/alien_sheet.png"
 speed = 1.0
 default_anchors = { head = [16, 8], eyes = [16, 13], neck = [16, 23], body = [16, 27] }
 sounds = { happy = ["sounds/alien/happy.ogg"], angry = ["sounds/alien/angry.ogg"], idle = ["sounds/alien/idle.ogg"], eat = ["sounds/alien/eat.ogg"], bite = ["sounds/alien/bite.ogg"], sleep = ["sounds/alien/sleep.ogg"], land = ["sounds/alien/land.ogg"] }
-footprint = { sprite = "items/footprints/alien.png", mode = "step", spacing = 12.0 }
+footprint = { sprite = "items/footprints/alien.png", mode = "step", spacing = 14.0 }
 
 [animal.anims.idle]
 row = 0
@@ -236,7 +236,7 @@ sheet = "animals/duck_sheet.png"
 speed = 1.0
 default_anchors = { head = [16, 7], eyes = [16, 11], neck = [16, 20], body = [16, 24] }
 sounds = { happy = ["sounds/duck/quack1.ogg", "sounds/duck/quack2.ogg"], angry = ["sounds/duck/honk.ogg"], idle = ["sounds/duck/quack1.ogg"], eat = ["sounds/duck/eat.ogg"], bite = ["sounds/duck/honk.ogg"], sleep = ["sounds/duck/sleep.ogg"], land = ["sounds/duck/land.ogg"] }
-footprint = { sprite = "items/footprints/duck.png", mode = "step", spacing = 11.0 }
+footprint = { sprite = "items/footprints/duck.png", mode = "step", spacing = 16.0 }
 
 [animal.anims.idle]
 row = 0
@@ -458,7 +458,7 @@ sheet = "animals/crab_sheet.png"
 speed = 1.2
 default_anchors = { head = [16, 15], eyes = [16, 17], neck = [16, 22], body = [16, 24] }
 sounds = { happy = ["sounds/crab/click.ogg"], angry = ["sounds/crab/snap.ogg"], idle = ["sounds/crab/click.ogg"], eat = ["sounds/crab/eat.ogg"], bite = ["sounds/crab/snap.ogg"], sleep = ["sounds/crab/sleep.ogg"], land = ["sounds/crab/land.ogg"] }
-footprint = { sprite = "items/footprints/crab.png", mode = "step", spacing = 8.0 }
+footprint = { sprite = "items/footprints/crab.png", mode = "step", spacing = 12.0 }
 
 [animal.anims.idle]
 row = 0
@@ -680,7 +680,7 @@ sheet = "animals/claude_sheet.png"
 speed = 0.9
 default_anchors = { head = [16, 10], eyes = [16, 15], neck = [16, 20], body = [16, 24] }
 sounds = { happy = ["sounds/claude/happy.ogg"], angry = ["sounds/claude/angry.ogg"], idle = ["sounds/claude/idle.ogg"], eat = ["sounds/claude/eat.ogg"], bite = ["sounds/claude/bite.ogg"], sleep = ["sounds/claude/sleep.ogg"], land = ["sounds/claude/land.ogg"] }
-footprint = { sprite = "items/footprints/claude.png", mode = "step", spacing = 10.0 }
+footprint = { sprite = "items/footprints/claude.png", mode = "step", spacing = 14.0 }
 
 [animal.anims.idle]
 row = 0
@@ -902,7 +902,7 @@ sheet = "animals/cat_sheet.png"
 speed = 1.1
 default_anchors = { head = [16, 7], eyes = [16, 11], neck = [16, 21], body = [16, 25] }
 sounds = { happy = ["sounds/cat/purr.ogg", "sounds/cat/meow.ogg"], angry = ["sounds/cat/hiss.ogg"], idle = ["sounds/cat/meow.ogg"], eat = ["sounds/cat/eat.ogg"], bite = ["sounds/cat/hiss.ogg"], sleep = ["sounds/cat/purr.ogg"], land = ["sounds/cat/land.ogg"] }
-footprint = { sprite = "items/footprints/cat.png", mode = "step", spacing = 9.0 }
+footprint = { sprite = "items/footprints/cat.png", mode = "step", spacing = 14.0 }
 
 [animal.anims.idle]
 row = 0
@@ -1124,7 +1124,7 @@ sheet = "animals/frog_sheet.png"
 speed = 0.8
 default_anchors = { head = [16, 9], eyes = [16, 11], neck = [16, 19], body = [16, 24] }
 sounds = { happy = ["sounds/frog/ribbit.ogg"], angry = ["sounds/frog/croak.ogg"], idle = ["sounds/frog/ribbit.ogg"], eat = ["sounds/frog/eat.ogg"], bite = ["sounds/frog/croak.ogg"], sleep = ["sounds/frog/sleep.ogg"], land = ["sounds/frog/land.ogg"] }
-footprint = { sprite = "items/footprints/frog.png", mode = "step", spacing = 13.0 }
+footprint = { sprite = "items/footprints/frog.png", mode = "step", spacing = 18.0 }
 
 [animal.anims.idle]
 row = 0
@@ -1346,7 +1346,7 @@ sheet = "animals/penguin_sheet.png"
 speed = 0.7
 default_anchors = { head = [16, 6], eyes = [16, 11], neck = [16, 19], body = [16, 24] }
 sounds = { happy = ["sounds/penguin/happy.ogg"], angry = ["sounds/penguin/angry.ogg"], idle = ["sounds/penguin/idle.ogg"], eat = ["sounds/penguin/eat.ogg"], bite = ["sounds/penguin/angry.ogg"], sleep = ["sounds/penguin/sleep.ogg"], land = ["sounds/penguin/land.ogg"] }
-footprint = { sprite = "items/footprints/penguin.png", mode = "step", spacing = 7.0 }
+footprint = { sprite = "items/footprints/penguin.png", mode = "step", spacing = 12.0 }
 
 [animal.anims.idle]
 row = 0

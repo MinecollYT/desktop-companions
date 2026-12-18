@@ -152,7 +152,9 @@ pub enum FootMode {
 }
 
 /// Fussspur eines Tiers. Sprite nach rechts gezeichnet (links spiegelt die App),
-/// Unterkante liegt auf dem Boden, x-Mitte auf der Tierposition.
+/// Unterkante liegt auf dem Boden, x-Mitte auf der Tierposition. Eingebaute Spuren sind perspektivisch
+/// (Boden von schraeg vorne) und enthalten ein Fusspaar (links hinten, rechts vorne, halber Schritt
+/// versetzt), daher ist `spacing` ein ganzer Schritt.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct FootprintDef {
