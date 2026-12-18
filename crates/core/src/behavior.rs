@@ -230,6 +230,20 @@ impl Pet {
         }
     }
 
+    /// Sekunden bis zur naechsten eigenen Entscheidung (Zustands-Timer). Die Plattform weckt
+    /// im Stillstand genau dann auf, statt Entscheidungen aller Tiere auf einen Takt zu legen.
+    pub fn timer_left(&self) -> f32 {
+        self.timer
+    }
+
+    /// Restdauer des aktuellen Zustands mit einem Faktor strecken/stauchen (Plattform: Jitter
+    /// pro Tier, damit mehrere Tiere nicht im Gleichtakt wechseln). Endlose Zustaende bleiben.
+    pub fn scale_timer(&mut self, k: f32) {
+        if self.timer.is_finite() && self.timer < 1.0e6 && k.is_finite() && k > 0.0 {
+            self.timer *= k;
+        }
+    }
+
     pub fn update(&mut self, inp: &Input, cfg: &Config, rng: &mut Rng, out: &mut Vec<Action>) {
         // Timer duerfen grosse Schritte machen (Plattform weckt im Stillstand selten auf),
         // die Physik begrenzt ihren Schritt selbst auf 0,1 s.

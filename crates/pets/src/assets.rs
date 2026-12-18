@@ -38,27 +38,14 @@ pub fn load(base: Option<&Path>, rel: &str) -> Option<Cow<'static, [u8]>> {
     None
 }
 
-/// Deutsche Dateinamen der finalen Idle-Bilder (Fallback, solange es keine Sheets gibt).
-fn idle_fallback(id: &str) -> &str {
-    match id {
-        "duck" => "ente",
-        "cat" => "katze",
-        "crab" => "krabbe",
-        "frog" => "frosch",
-        "penguin" => "pinguin",
-        "slime" => "schleim",
-        other => other,
-    }
-}
-
-/// Sprite-Sheet eines Tiers. Reihenfolge: `sheet` aus der Definition, dann
-/// `animals/<deutscher Name>.png` (1 Frame), dann irgendein eingebautes Tier.
+/// Sprite-Sheet eines Tiers. Reihenfolge: `sheet` aus der Definition, dann das eingebaute
+/// Sheet gleicher ID, dann das der Ente.
 pub fn animal_sheet(def: &AnimalDef) -> Sheet {
     let fs = def.frame_size.max(1);
     let from = |base: Option<&Path>, rel: &str| load(base, rel).and_then(|b| Image::from_png(&b));
     let img = from(def.base_dir.as_deref(), &def.sheet)
-        .or_else(|| from(None, &format!("animals/{}.png", idle_fallback(&def.id))))
-        .or_else(|| from(None, "animals/ente.png"))
+        .or_else(|| from(None, &format!("animals/{}_sheet.png", def.id)))
+        .or_else(|| from(None, "animals/duck_sheet.png"))
         .unwrap_or_else(|| {
             let mut i = Image::new(fs, fs);
             i.px.fill(0xFFFF00FF);

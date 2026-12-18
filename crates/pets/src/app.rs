@@ -94,6 +94,23 @@ pub struct PetRt {
     hidden: bool,
     move_acc: f32,
     last_tile: Option<(i32, i32)>,
+    /// Eigener Zufall pro Tier (Entscheidungen nicht im Gleichtakt).
+    rng: Rng,
+    /// Eigene Geschwindigkeits-Abweichung (+-8 %).
+    speed_jit: f32,
+    /// Zufaellige Phase der Animation, neu bei jedem Animationswechsel.
+    phase: f32,
+    phase_anim: companion_core::Anim,
+    last_state: Option<State>,
+    /// Tippen kommt pro Tier leicht verzoegert an (nicht alle im selben Frame).
+    typing_at: Option<Instant>,
+}
+
+impl PetRt {
+    /// Animationszeit mit eigener Phase (nur fuer Schleifen, damit Einmal-Animationen vorne beginnen).
+    fn anim_t(&self, looped: bool) -> f32 {
+        if looped { self.pet.anim_time + self.phase } else { self.pet.anim_time }
+    }
 }
 
 /// Deko/Spielzeug auf dem Desktop (aus SaveState.decor), per Ziehen platzierbar.
@@ -186,6 +203,9 @@ pub struct App {
     settings: Option<Child>,
     pub menu_cmds: Vec<Cmd>,
     pub menu_req: Option<MenuReq>,
+    /// Zustandswechsel-Log (nur mit DESKTOP_COMPANIONS_LOG=1), fuer Tests.
+    state_log: Option<std::fs::File>,
+    started: Instant,
 }
 
 fn is_moving_state(s: State) -> bool {
@@ -278,6 +298,9 @@ impl App {
             settings: None,
             menu_cmds: Vec::new(),
             menu_req: None,
+            state_log: std::env::var_os("DESKTOP_COMPANIONS_LOG")
+                .and_then(|_| std::fs::File::create(paths::app_dir().join("states.log")).ok()),
+            started: Instant::now(),
         };
         app.refresh_monitors_raw(&cfg);
         app.apply_config(cfg, cfg_text, true);
@@ -327,6 +350,7 @@ impl App {
             self.refresh_monitors_raw(&c);
         }
         self.sync_autostart();
+        self.sync_focus();
         self.reconcile_pets();
         self.update_tray_icon();
         let now = unix_now();
@@ -371,10 +395,40 @@ impl App {
         }
     }
 
-    fn save_config(&mut self) {
-        if self.cfg.save(&self.cfg_path).is_ok() {
+    /// Config frisch von Platte lesen, nur den eigenen Teil uebernehmen (`f(frisch, eigene)`),
+    /// atomar schreiben (core: tmp + rename). So ueberschreibt der Tierprozess keine
+    /// Aenderungen der Einstellungen.
+    fn save_config(&mut self, f: impl FnOnce(&mut Config, &Config)) {
+        let mut fresh = Config::load(&self.cfg_path).unwrap_or_else(|_| self.cfg.clone());
+        f(&mut fresh, &self.cfg);
+        if fresh.save(&self.cfg_path).is_ok() {
             self.cfg_text = std::fs::read_to_string(&self.cfg_path).unwrap_or_default();
         }
+        // Laufzeitwerte der Erinnerungen behalten
+        let old = std::mem::take(&mut self.cfg.reminders);
+        self.cfg = fresh;
+        self.cfgs.clear();
+        if self.cfg.reminders.len() == old.len() {
+            for (n, o) in self.cfg.reminders.iter_mut().zip(old) {
+                n.next_at = o.next_at;
+            }
+        }
+    }
+
+    /// Focus Mode aus `cfg.focus.until_unix` uebernehmen (gesetzt von Einstellungen oder Menue).
+    fn sync_focus(&mut self) {
+        let now = unix_now();
+        match self.cfg.focus.until_unix {
+            Some(t) if t as f64 > now => self.focus.start(now, ((t as f64 - now) / 60.0) as f32),
+            _ => self.focus.stop(),
+        }
+    }
+
+    fn set_focus(&mut self, until: Option<i64>) {
+        self.cfg.focus.until_unix = until;
+        self.save_config(|c, me| c.focus.until_unix = me.focus.until_unix);
+        self.sync_focus();
+        self.reschedule();
     }
 
     pub fn save_now(&mut self) {
@@ -459,14 +513,20 @@ impl App {
                 p.sheet = sheet;
                 p.layers = layers;
                 p.layers_ver += 1;
-                p.pet.speed_mul = speed;
+                p.pet.speed_mul = speed * p.speed_jit;
                 p.drawn = None;
                 continue;
             }
             let (x, y) = self.spawn_pos(i, want.len());
-            let mut pet = Pet::new(self.next_id, x, y, speed);
+            // Eigener Seed aus Startzeit, Index und ID; gestaffelte Fallhoehe = versetzter Start
+            let seed = self.rng.next_u64() ^ ((i as u64 + 1) << 32) ^ self.next_id as u64;
+            let mut prng = Rng::new(seed);
+            let speed_jit = prng.range_f32(0.92, 1.08);
+            let y = y - prng.range_f32(0.0, 450.0);
+            let mut pet = Pet::new(self.next_id, x, y, speed * speed_jit);
             pet.foot_spacing = spacing;
-            pet.facing = if self.rng.chance(0.5) { 1 } else { -1 };
+            pet.facing = if prng.chance(0.5) { 1 } else { -1 };
+            let phase = prng.range_f32(0.0, 2.0);
             self.next_id += 1;
             let cs = gfx::canvas_size(sheet.fs);
             let rt = PetRt {
@@ -485,6 +545,12 @@ impl App {
                 hidden: false,
                 move_acc: 0.0,
                 last_tile: None,
+                rng: prng,
+                speed_jit,
+                phase,
+                phase_anim: companion_core::Anim::Idle,
+                last_state: None,
+                typing_at: None,
             };
             if i < self.pets.len() {
                 self.pets[i] = rt;
@@ -671,7 +737,7 @@ impl App {
         let sheet = p.sheet.clone();
         let anim = p.pet.anim.as_str();
         let (row, ad) = anim_frames(def, &sheet, anim);
-        let col = ad.frame_at(p.pet.anim_time);
+        let col = ad.frame_at(p.anim_t(ad.looped));
         let wall = match p.pet.body.contact {
             Contact::Wall { side, .. } => Some(side),
             _ => None,
@@ -794,11 +860,18 @@ impl App {
                 }
                 _ => p.mouse.pop_front(),
             };
+            if act.typing && p.typing_at.is_none() {
+                p.typing_at = Some(now + std::time::Duration::from_millis(p.rng.below(700) as u64));
+            }
+            let typing = p.typing_at.is_some_and(|t| t <= now);
+            if typing {
+                p.typing_at = None;
+            }
             let ci = Self::cfg_for(&mut self.cfgs, &self.cfg, p.scale);
             let inp = Input {
                 dt,
                 idle_secs,
-                typing: act.typing,
+                typing,
                 cursor: [cx as f32, cy as f32],
                 mouse,
                 nearby: &self.nearby,
@@ -806,7 +879,23 @@ impl App {
                 segments: &self.segs,
             };
             self.actions.clear();
-            p.pet.update(&inp, &self.cfgs[ci], &mut self.rng, &mut self.actions);
+            p.pet.update(&inp, &self.cfgs[ci], &mut p.rng, &mut self.actions);
+            if p.last_state != Some(p.pet.state) {
+                p.last_state = Some(p.pet.state);
+                // Dauer pro Tier +-30 %, Halten/Fallen ausgenommen
+                if !matches!(p.pet.state, State::Held | State::Fall) {
+                    let k = p.rng.range_f32(0.7, 1.3);
+                    p.pet.scale_timer(k);
+                }
+                if let Some(f) = &mut self.state_log {
+                    use std::io::Write;
+                    let _ = writeln!(f, "{:.3} {} {:?} y={:.0}", self.started.elapsed().as_secs_f64(), p.pet.id, p.pet.state, p.pet.body.y);
+                }
+            }
+            if p.pet.anim != p.phase_anim {
+                p.phase_anim = p.pet.anim;
+                p.phase = p.rng.range_f32(0.0, 2.0);
+            }
             let id = p.pet.id;
             self.pending.extend(self.actions.iter().map(|a| (id, *a)));
             self.render(i);
@@ -837,12 +926,20 @@ impl App {
             if moving {
                 return ACTIVE_MS;
             }
+            if let Some(t) = p.typing_at {
+                ms = ms.min(t.saturating_duration_since(Instant::now()).as_millis() as u32 + 1);
+            }
+            // genau zur eigenen naechsten Entscheidung aufwachen (nicht auf den 500-ms-Takt)
+            let left = p.pet.timer_left();
+            if left.is_finite() && left < STILL_MS as f32 / 1000.0 {
+                ms = ms.min((left.max(0.0) * 1000.0).ceil() as u32 + 1);
+            }
             if p.hidden {
                 continue;
             }
             if let Some(def) = self.catalog.animal(&p.animal) {
                 let (_, ad) = anim_frames(def, &p.sheet, p.pet.anim.as_str());
-                let t = p.pet.anim_time;
+                let t = p.anim_t(ad.looped);
                 let done = !ad.looped && ad.frame_at(t) + 1 >= ad.frames;
                 if ad.frames > 1 && ad.fps > 0.0 && !done {
                     let next = ((t * ad.fps).floor() + 1.0) / ad.fps - t;
@@ -1182,14 +1279,16 @@ impl App {
             self.alert(&msg);
         }
         if !fired.is_empty() {
-            self.save_config();
+            self.save_config(|c, me| c.alarms = me.alarms.clone());
         }
         for r in timers::due_reminders(&mut self.cfg.reminders, now) {
             let label = self.cfg.reminders[r].label.clone();
             let msg = self.i18n.fmt("alarm.reminder", &[("label", &label)]);
             self.alert(&msg);
         }
-        if self.focus.tick(now) {
+        let focus_over = self.cfg.focus.until_unix.is_some_and(|t| t as f64 <= now);
+        if self.focus.tick(now) || focus_over {
+            self.set_focus(None);
             let msg = tr(&self.i18n, self.lang, "focus.done").to_string();
             self.alert(&msg);
             if !self.pets.is_empty() {
@@ -1465,30 +1564,26 @@ impl App {
                     if !had {
                         pc.accessories.push(item);
                     }
-                    self.save_config();
+                    self.save_config(|c, me| c.pets = me.pets.clone());
                     self.reconcile_pets();
                 }
             }
             Cmd::OpenGift => self.open_gift(),
             Cmd::FocusStart => {
                 let mins = self.cfg.focus.default_minutes as f32;
-                self.focus.start(unix_now(), mins);
+                self.set_focus(Some(unix_now() as i64 + (mins * 60.0) as i64));
                 let msg = self.i18n.fmt("focus.active", &[("time", &mmss(mins as f64 * 60.0))]);
                 let who = if self.pets.is_empty() { None } else { Some(0) };
                 self.bubble(who, &msg, 4.0);
-                self.reschedule();
             }
-            Cmd::FocusStop => {
-                self.focus.stop();
-                self.reschedule();
-            }
+            Cmd::FocusStop => self.set_focus(None),
             Cmd::ToggleMute => {
                 self.cfg.sound.muted = !self.cfg.sound.muted;
                 self.cfgs.clear();
                 if self.cfg.sound.muted {
                     self.sound.stop();
                 }
-                self.save_config();
+                self.save_config(|c, me| c.sound.muted = me.sound.muted);
             }
             Cmd::TogglePause => {
                 self.paused = !self.paused;
@@ -1497,7 +1592,7 @@ impl App {
             }
             Cmd::AddPet(animal) => {
                 self.cfg.pets.push(companion_core::config::PetConfig { animal, ..Default::default() });
-                self.save_config();
+                self.save_config(|c, me| c.pets = me.pets.clone());
                 self.reconcile_pets();
             }
             Cmd::RemovePet(pid) => {
@@ -1506,7 +1601,7 @@ impl App {
                     if i < self.cfg.pets.len() {
                         self.cfg.pets.remove(i);
                     }
-                    self.save_config();
+                    self.save_config(|c, me| c.pets = me.pets.clone());
                     self.update_tray_icon();
                 }
             }
