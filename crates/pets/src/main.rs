@@ -11,6 +11,7 @@ mod assets;
 mod fx;
 mod gfx;
 mod layered;
+mod single;
 mod sound;
 mod text;
 mod update;
@@ -207,6 +208,12 @@ fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
 }
 
 fn main() {
+    // Only one pet process per user and data folder. A second start exits without a window;
+    // a relaunch after an update waits briefly for the old process to finish.
+    let app_dir = companion_core::paths::app_dir();
+    let Some(_instance) = single::acquire(&single::mutex_name(&app_dir.to_string_lossy()), single::WAIT_MS) else {
+        return;
+    };
     // A verified update from the last run waits: let the helper install it first.
     let cfg = companion_core::Config::load(&companion_core::paths::config_file()).unwrap_or_default();
     if update::apply_pending_on_start(&cfg.updates) {
