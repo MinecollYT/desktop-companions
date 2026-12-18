@@ -1,0 +1,103 @@
+{
+ "_info": "Pixelkoordinaten im 32x32-Sprite. hat = Punkt fuer Hut-Anker (Mitte Krempenunterkante), eyes = linke obere Ecke des linken Auges (2x2, rechtes Auge +9 px) fuer Brillen-Anker.",
+ "accessories": {
+  "hut": {
+   "file": "accessories/hut.png",
+   "anchor": [
+    8,
+    11
+   ],
+   "note": "Mitte Krempenunterkante"
+  },
+  "brille": {
+   "file": "accessories/brille.png",
+   "anchor": [
+    2,
+    2
+   ],
+   "note": "liegt auf linker oberer Ecke des linken Auges"
+  }
+ },
+ "animals": {
+  "ente": {
+   "hat": [
+    16,
+    7
+   ],
+   "eyes": [
+    11,
+    11
+   ]
+  },
+  "katze": {
+   "hat": [
+    16,
+    7
+   ],
+   "eyes": [
+    11,
+    11
+   ]
+  },
+  "pinguin": {
+   "hat": [
+    16,
+    6
+   ],
+   "eyes": [
+    11,
+    11
+   ]
+  },
+  "alien": {
+   "hat": [
+    16,
+    8
+   ],
+   "eyes": [
+    11,
+    13
+   ]
+  },
+  "krabbe": {
+   "hat": [
+    16,
+    15
+   ],
+   "eyes": [
+    11,
+    17
+   ]
+  },
+  "claude": {
+   "hat": [
+    16,
+    10
+   ],
+   "eyes": [
+    11,
+    15
+   ]
+  },
+  "frosch": {
+   "hat": [
+    16,
+    9
+   ],
+   "eyes": [
+    11,
+    11
+   ]
+  },
+  "schleim": {
+   "hat": [
+    16,
+    12
+   ],
+   "eyes": [
+    11,
+    18
+   ]
+  }
+ }
+}
