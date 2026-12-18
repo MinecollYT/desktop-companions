@@ -90,6 +90,10 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
 - Vários monitores, também com DPI misto, coordenadas negativas e monitores conectados ou
   desconectados.
 - Se esconde enquanto um jogo ou vídeo roda em tela cheia.
+- Pulam para bordas de janela ao alcance. Gato, sapo e alien pulam melhor, Garfield raramente,
+  pato e pinguim só batem as asas até bordas baixas. O slime sobe por todas as bordas da tela e
+  atravessa o teto de cabeça para baixo; gato e caranguejo escalam as laterais das janelas, pato e
+  pinguim nunca escalam.
 
 **Comportamento** (cada um pode ser desligado)
 
@@ -98,6 +102,16 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
   observa a tela.
 - Persegue o cursor do mouse.
 - Fica emburrado quando você tira o brinquedo dele.
+- Personalidades: cada animal tem seu temperamento. Gatos roubam o cursor e dormem muito, Garfield
+  é quem mais dorme e come, o pato segue os outros, o pinguim se aconchega, Claude lê muito e nunca
+  rouba o cursor, o slime fica grudado nas paredes. Desligado, todos se comportam igual.
+- Cochilos de vez em quando, não só quando você sai. Gatos mais que todos, Garfield acima de tudo.
+  Um clique os acorda.
+- Ações próprias: gatos se lambem, amassam pãozinho e derrubam a decoração das bordas das janelas,
+  Garfield deita numa caixa de papelão e rola de barriga para cima, o pato anda em fila e chapinha
+  numa poça, o pinguim desliza de barriga, o sapo pula e pega moscas, o caranguejo se enterra e
+  carrega uma concha, o alien se teletransporta e puxa notas com um raio trator, Claude pensa, o
+  slime pinga do teto e come notas adesivas.
 
 **Mouse** (cada um pode ser desligado)
 
@@ -114,6 +128,7 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
 - Traz imagens de uma pasta à sua escolha para a área de trabalho.
 - Traz notas adesivas com frases; você pode escrever as suas.
 - Arrasta outras janelas um pouco. Desligado por padrão.
+- Claude traz mensagens de erro falsas e inofensivas no seu próprio estilo pixel. Um clique as fecha.
 
 **Coleção**
 
@@ -192,6 +207,8 @@ formato das definições embutidas em [crates/core/builtin/builtin.toml](crates/
 - `[[item]]`: acessórios (espaço cabeça, olhos, pescoço ou corpo), comida, brinquedos e decoração,
   com raridade e preço.
 - `[[achievement]]`: uma estatística e um limite.
+- `[animal.traits]`: temperamento e habilidades de um animal (pesos, duração do cochilo, altura do
+  pulo, escalada, ações próprias). Valores fora da faixa são limitados.
 - `lang/en.toml` e `lang/de.toml`: nomes e textos. Uma lista `notes = [ ... ]` adiciona suas
   próprias notas adesivas. O botão Textos na aba Comportamento cria esse arquivo para você.
 

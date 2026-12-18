@@ -91,6 +91,10 @@
 - Plusieurs écrans, y compris avec des DPI différents, des coordonnées négatives et des écrans
   branchés ou débranchés.
 - Se cache pendant qu’un jeu ou une vidéo tourne en plein écran.
+- Sautent sur les bords de fenêtre à leur portée. Le chat, la grenouille et l'alien sautent le
+  mieux, Garfield rarement, le canard et le pingouin ne volettent que sur des bords bas. Le slime
+  grimpe sur tous les bords de l'écran et traverse le plafond la tête en bas ; le chat et le crabe
+  grimpent sur les côtés des fenêtres, le canard et le pingouin jamais.
 
 **Comportement** (chacun peut être désactivé)
 
@@ -99,6 +103,17 @@
   l’écran.
 - Poursuit le curseur de la souris.
 - Boude quand vous lui prenez son jouet.
+- Personnalités : chaque animal a son tempérament. Les chats volent le curseur et dorment beaucoup,
+  Garfield dort et mange le plus, le canard suit les autres, le pingouin fait des câlins, Claude lit
+  beaucoup et ne vole jamais le curseur, le slime reste collé aux murs. Désactivé, tous se
+  comportent pareil.
+- Siestes de temps en temps, pas seulement en ton absence. Les chats le plus, Garfield plus que
+  tous. Un clic les réveille.
+- Actions propres : les chats font leur toilette, pétrissent et poussent la déco des bords de
+  fenêtre, Garfield se couche dans un carton et se roule sur le dos, le canard marche en file et
+  barbote dans une flaque, le pingouin glisse sur le ventre, la grenouille sautille et attrape des
+  mouches, le crabe s'enterre et porte un coquillage, l'alien se téléporte et emporte des notes avec
+  un rayon tracteur, Claude réfléchit, le slime goutte du plafond et mange les post-it.
 
 **Souris** (chacun peut être désactivé)
 
@@ -115,6 +130,7 @@
 - Apporte sur le bureau des images d’un dossier de votre choix.
 - Apporte des notes adhésives avec des phrases ; vous pouvez écrire les vôtres.
 - Traîne un peu les autres fenêtres. Désactivé par défaut.
+- Claude apporte de faux messages d'erreur inoffensifs dans son propre style pixel. Un clic les ferme.
 
 **Collection**
 
@@ -195,6 +211,8 @@ utilise le même format que les définitions intégrées dans [crates/core/built
 - `[[item]]` : accessoires (emplacement tête, yeux, cou ou corps), nourriture, jouets et
   décoration, avec rareté et prix.
 - `[[achievement]]` : une statistique et un seuil.
+- `[animal.traits]` : tempérament et capacités d'un animal (poids, durée des siestes, hauteur de
+  saut, escalade, actions propres). Les valeurs hors limites sont bornées.
 - `lang/en.toml` et `lang/de.toml` : noms et textes. Une liste `notes = [ ... ]` ajoute vos
   propres notes adhésives. Le bouton Textes de l’onglet Comportement crée ce fichier pour vous.
 

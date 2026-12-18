@@ -53,6 +53,22 @@ Before these fixes, 100 companions took 31.25 % of a core and 19 ms per tick, 50
   at once.
 - No allocation per companion and tick for animation data.
 
+## Personalities and species actions
+
+100 companions, all nine animals mixed, 60 s each, release builds, sleeping on inactivity switched
+off so they keep moving. "Before" is the build without personalities, "after" adds personalities,
+naps, species actions, jumping and the 18 extra animation rows per sheet.
+
+| Build | Working set | Private bytes | GDI | USER | CPU | Tick mean / max |
+|---|---|---|---|---|---|---|
+| Before | 26.6 MB | 11.7 MB | 213 | 117 | 8.18 % | 6.2 / 8.4 ms |
+| After, naps off | 30.3 MB | 15.3 MB | 217 | 119 | 6.46 % | 6.1 / 8.4 ms |
+| After, naps on (default) | 30.2 MB | 14.9 MB | 217 | 119 | 4.40 % | 4.3 / 6.2 ms |
+
+The extra memory is the larger sprite sheets (39 instead of 21 rows). CPU drops with naps on because
+napping companions are only redrawn at their next animation frame. Behavior and physics stay at about
+10 µs per tick for 100 companions.
+
 ## Standing still
 
 | Case | Working set | Private bytes | CPU |

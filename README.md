@@ -87,6 +87,9 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
 - Gravity: a companion falls when its window is moved, minimized or closed, and after you throw it.
 - Several monitors, also with mixed DPI, negative coordinates and monitors plugged in or out.
 - Hides while a fullscreen game or video runs.
+- Jump onto window edges within reach. Cat, frog and alien jump best, Garfield rarely bothers,
+  duck and penguin only flutter onto low edges. The slime crawls up every screen edge and across
+  the ceiling, cat and crab climb window sides, duck and penguin never climb.
 
 **Behavior** (each can be turned off)
 
@@ -95,6 +98,15 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
   screen.
 - Chases the mouse cursor.
 - Sulks when you take its toy away.
+- Personalities: every animal has its own temperament. Cats steal the cursor and nap a lot,
+  Garfield naps and eats the most, the duck follows others, the penguin cuddles, Claude reads a lot
+  and never steals the cursor, the slime clings to walls. Switched off, all behave alike.
+- Naps in between, not only when you are away. Cats nap most, Garfield most of all. A click wakes them.
+- Own actions per animal: cats groom, knead and swat decor off window edges, Garfield lies in a
+  cardboard box and rolls onto its back, the duck walks in single file and splashes in a puddle, the
+  penguin slides on its belly, the frog hops and catches flies, the crab digs in and carries a shell,
+  the alien beams itself around and pulls notes away with a tractor beam, Claude thinks, the slime
+  drips from the ceiling and eats sticky notes.
 
 **Mouse** (each can be turned off)
 
@@ -111,6 +123,7 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
 - Brings pictures from a folder of your choice onto the desktop.
 - Brings sticky notes with sayings; you can write your own.
 - Drags other windows a little. Off by default.
+- Claude brings harmless fake error messages in its own pixel style. A click closes them.
 
 **Collecting**
 
@@ -186,6 +199,8 @@ as the built-in definitions in [crates/core/builtin/builtin.toml](crates/core/bu
   sprite sheet, footprints and particles. Names go into `lang/*.toml` as `variant.<animal>.<id>`.
 - `[[item]]`: accessories (slot head, eyes, neck or body), food, toys and decor, with rarity and price.
 - `[[achievement]]`: a statistic and a threshold.
+- `[animal.traits]`: temperament and abilities of an animal (weights, nap length, jump height,
+  climbing, own actions). Values out of range are clamped.
 - `lang/en.toml` and `lang/de.toml`: names and texts. A `notes = [ ... ]` list adds your own sticky
   notes. The Texts button in the Behavior tab creates that file for you.
 

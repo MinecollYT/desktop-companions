@@ -88,6 +88,10 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
 - Gravedad: un compañero cae cuando se mueve, minimiza o cierra su ventana, y después de que lo lances.
 - Varios monitores, también con DPI mezclado, coordenadas negativas y monitores conectados o desconectados.
 - Se oculta mientras hay un juego o un vídeo a pantalla completa.
+- Saltan a los bordes de ventana a su alcance. El gato, la rana y el alien saltan mejor, Garfield
+  casi nunca, el pato y el pingüino solo aletean hasta bordes bajos. El slime trepa por todos los
+  bordes de la pantalla y cruza el techo boca abajo; el gato y el cangrejo trepan por los lados de
+  las ventanas, el pato y el pingüino nunca trepan.
 
 **Comportamiento** (cada uno se puede desactivar)
 
@@ -96,6 +100,16 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
   pantalla.
 - Persigue el cursor del ratón.
 - Se enfurruña cuando le quitas su juguete.
+- Personalidades: cada animal tiene su carácter. Los gatos roban el cursor y duermen mucho, Garfield
+  es el que más duerme y come, el pato sigue a los demás, el pingüino se acurruca, Claude lee mucho y
+  nunca roba el cursor, el slime se queda pegado a las paredes. Desactivado, todos se comportan igual.
+- Siestas de vez en cuando, no solo cuando no estás. Los gatos más que nadie, Garfield sobre todo.
+  Un clic los despierta.
+- Acciones propias: los gatos se acicalan, amasan y tiran la decoración de los bordes de ventana,
+  Garfield se mete en una caja de cartón y se pone panza arriba, el pato camina en fila y chapotea en
+  un charco, el pingüino se desliza sobre la barriga, la rana salta y caza moscas, el cangrejo se
+  entierra y lleva una concha, el alien se teletransporta y se lleva notas con un rayo tractor,
+  Claude piensa, el slime gotea del techo y se come notas adhesivas.
 
 **Ratón** (cada uno se puede desactivar)
 
@@ -112,6 +126,7 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
 - Trae imágenes de una carpeta que elijas al escritorio.
 - Trae notas adhesivas con frases; puedes escribir las tuyas.
 - Arrastra otras ventanas un poco. Desactivado por defecto.
+- Claude trae mensajes de error falsos e inofensivos con su propio estilo de píxeles. Un clic los cierra.
 
 **Coleccionismo**
 
@@ -190,6 +205,8 @@ formato que las definiciones integradas en [crates/core/builtin/builtin.toml](cr
 - `[[item]]`: accesorios (ranura cabeza, ojos, cuello o cuerpo), comida, juguetes y decoración, con
   rareza y precio.
 - `[[achievement]]`: una estadística y un umbral.
+- `[animal.traits]`: carácter y habilidades de un animal (pesos, duración de la siesta, altura de
+  salto, trepar, acciones propias). Los valores fuera de rango se limitan.
 - `lang/en.toml` y `lang/de.toml`: nombres y textos. Una lista `notes = [ ... ]` añade tus propias
   notas adhesivas. El botón Textos de la pestaña Comportamiento crea ese archivo por ti.
 

@@ -91,6 +91,10 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
 - Mehrere Monitore, auch mit gemischter DPI, negativen Koordinaten und an- oder abgesteckten
   Monitoren.
 - Blendet sich aus, solange ein Spiel oder Video im Vollbild läuft.
+- Auf erreichbare Fensterkanten springen. Katze, Frosch und Alien springen am besten, Garfield
+  selten, Ente und Pinguin flattern nur auf niedrige Kanten. Der Schleim kriecht an jedem
+  Bildschirmrand hoch und kopfüber über die Decke, Katze und Krabbe klettern an Fensterseiten,
+  Ente und Pinguin klettern nie.
 
 **Verhalten** (alles einzeln abschaltbar)
 
@@ -99,6 +103,18 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
   eine Kante und schaut auf den Bildschirm.
 - Jagt den Mauszeiger.
 - Ist beleidigt, wenn du ihm das Spielzeug wegnimmst.
+- Persönlichkeiten: Jedes Tier hat sein eigenes Temperament. Katzen klauen gern den Cursor und
+  schlafen viel, Garfield schläft und frisst am meisten, die Ente läuft anderen hinterher, der
+  Pinguin kuschelt, Claude liest viel und klaut nie den Cursor, der Schleim klebt an Wänden.
+  Ausgeschaltet verhalten sich alle gleich.
+- Nickerchen zwischendurch, nicht nur wenn du weg bist. Katzen am häufigsten, Garfield am
+  allermeisten. Ein Klick weckt sie.
+- Eigene Aktionen pro Tier: Katzen putzen sich, machen den Milchtritt und schubsen Deko von
+  Fensterkanten, Garfield legt sich in einen Karton und rollt sich auf den Rücken, die Ente läuft im
+  Gänsemarsch und plantscht in einer Pfütze, der Pinguin rutscht auf dem Bauch, der Frosch hüpft und
+  fängt Fliegen, die Krabbe gräbt sich ein und trägt eine Muschel, das Alien beamt sich herum und
+  zieht Notizzettel mit dem Traktorstrahl weg, Claude denkt nach, der Schleim tropft von der Decke
+  und frisst Notizzettel.
 
 **Maus** (alles einzeln abschaltbar)
 
@@ -115,6 +131,7 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
 - Bringt Bilder aus einem Ordner deiner Wahl auf den Desktop.
 - Bringt Notizzettel mit Sprüchen; eigene Texte sind möglich.
 - Zieht andere Fenster ein Stück herum. Standardmäßig aus.
+- Claude bringt harmlose, erfundene Fehlermeldungen im eigenen Pixel-Stil. Ein Klick schließt sie.
 
 **Sammeln**
 
@@ -194,6 +211,8 @@ dasselbe wie bei den eingebauten Definitionen in
 - `[[item]]`: Accessoires (Platz Kopf, Augen, Hals oder Körper), Futter, Spielzeug und Deko, mit
   Seltenheit und Preis.
 - `[[achievement]]`: eine Statistik und ein Schwellenwert.
+- `[animal.traits]`: Temperament und Fähigkeiten eines Tiers (Gewichte, Nickerchen-Dauer,
+  Sprunghöhe, Klettern, eigene Aktionen). Werte außerhalb des Bereichs werden begrenzt.
 - `lang/en.toml` und `lang/de.toml`: Namen und Texte. Eine Liste `notes = [ ... ]` ergänzt eigene
   Notizzettel. Der Knopf "Texte" im Reiter Verhalten legt diese Datei für dich an.
 
