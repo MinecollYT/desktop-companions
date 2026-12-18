@@ -100,6 +100,9 @@ pub struct SettingsView {
     ticking: bool,
     /// Scroll-Werte der letzten Darstellung (Hoehe, Max, Offset), fuer die eigene Scrollleiste.
     last_scroll: (f32, f32, f32),
+    /// Result of "Check now" (one line of `companions-update.exe`), `None` = not asked.
+    upd: Option<SharedString>,
+    upd_busy: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -126,6 +129,8 @@ impl SettingsView {
             scroll: ScrollHandle::new(),
             ticking: false,
             last_scroll: (0.0, 0.0, 0.0),
+            upd: None,
+            upd_busy: false,
             _subs: subs,
         }
     }
@@ -1119,7 +1124,85 @@ impl SettingsView {
             ))
             .child(div().flex().flex_col().gap(px(4.)).py(px(4.)).child(esc_label).child(steps))
             .child(div().py(px(4.)).text_color(c(SOFT)).child(info));
-        vec![self.h1(self.t("ui.tab.system")).into_any_element(), masonry(vec![(win, 3), (extras, 5)]).into_any_element()]
+        let upd = self.update_panel(cx);
+        vec![self.h1(self.t("ui.tab.system")).into_any_element(), masonry(vec![(win, 3), (extras, 5), (upd, 5)]).into_any_element()]
+    }
+
+    /// Updates: switches, "Check now" and install, all through `companions-update.exe`.
+    fn update_panel(&mut self, cx: &mut Context<Self>) -> Div {
+        let mut p = self
+            .panel(self.t("ui.update.title"))
+            .child(self.toggle("upd-check", "ui.update.check", |c| &mut c.updates.check, cx))
+            .child(self.toggle("upd-auto", "ui.update.auto_install", |c| &mut c.updates.auto_install, cx));
+        let check = if self.upd_busy {
+            self.disabled_btn(self.t("ui.update.check_now").to_uppercase()).into_any_element()
+        } else {
+            self.pbtn("upd-now", self.t("ui.update.check_now").to_uppercase(), CORAL, cx, |this, _, cx| this.run_updater("check", cx))
+                .into_any_element()
+        };
+        p = p.child(self.opt_row().child(check));
+        let line = self.upd.clone().unwrap_or_default();
+        let (word, ver) = line.split_once(' ').unwrap_or((line.as_ref(), ""));
+        let v = [("version", ver)];
+        let status = match word {
+            _ if self.upd_busy => Some(self.t(if self.upd.is_some() { "ui.update.installing" } else { "ui.update.checking" })),
+            "" => None,
+            "none" => Some(self.tf("ui.update.none", &[("version", env!("CARGO_PKG_VERSION"))])),
+            "available" => Some(self.tf("ui.update.available", &v)),
+            "ready" => Some(self.tf("ui.update.ready", &v)),
+            "installing" => Some(self.t("ui.update.installing")),
+            "disabled" => Some(self.t("ui.update.disabled")),
+            _ => Some(self.tf("ui.update.error", &[("error", ver)])),
+        };
+        if let Some(s) = status {
+            p = p.child(div().id("upd-status").py(px(4.)).role(Role::Status).child(s));
+        }
+        if !self.upd_busy && matches!(word, "available" | "ready") {
+            p = p.child(self.opt_row().child(self.pbtn("upd-install", self.t("ui.update.install").to_uppercase(), GREEN, cx, |this, _, cx| {
+                this.run_updater("install", cx)
+            })));
+        }
+        p.child(div().py(px(4.)).text_color(c(SOFT)).child(self.t("ui.update.privacy")))
+    }
+
+    /// Runs the update helper on a background thread and shows its one-line answer.
+    /// `install` swaps the files and restarts the pets; this window keeps the old
+    /// version until it is closed.
+    fn run_updater(&mut self, cmd: &'static str, cx: &mut Context<Self>) {
+        if self.upd_busy {
+            return;
+        }
+        self.upd_busy = true;
+        if cmd == "check" {
+            self.upd = None;
+        }
+        cx.spawn(async move |this, cx| {
+            let line = cx
+                .background_executor()
+                .spawn(async move {
+                    use std::os::windows::process::CommandExt;
+                    let Some(exe) = std::env::current_exe().ok().map(|p| p.with_file_name("companions-update.exe")) else {
+                        return "error companions-update.exe missing".to_string();
+                    };
+                    let mut c = std::process::Command::new(exe);
+                    c.arg(cmd).creation_flags(0x0800_0000);
+                    if cmd == "install" {
+                        c.arg("--relaunch");
+                    }
+                    match c.stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output() {
+                        Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+                        Err(e) => format!("error {e}"),
+                    }
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.upd_busy = false;
+                this.upd = Some(line.into());
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn tab_achievements(&mut self) -> Vec<AnyElement> {

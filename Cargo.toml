@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pets", "crates/settings", "crates/core", "crates/desktop"]
+members = ["crates/pets", "crates/settings", "crates/core", "crates/desktop", "crates/updater"]
 exclude = ["prototypes"]
 
 [workspace.package]

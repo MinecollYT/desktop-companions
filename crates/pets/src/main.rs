@@ -13,6 +13,7 @@ mod gfx;
 mod layered;
 mod sound;
 mod text;
+mod update;
 mod world;
 
 use std::cell::RefCell;
@@ -151,6 +152,10 @@ fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
                     a.save_now();
                     true
                 }
+                update::T_UPDATE => {
+                    a.on_update_timer();
+                    true
+                }
                 app::T_RELOAD => {
                     unsafe { KillTimer(hwnd, app::T_RELOAD) };
                     a.reload_files();
@@ -162,6 +167,16 @@ fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
                 quit();
             }
             pending_menu(hwnd);
+            Some(0)
+        }
+        update::WM_UPDATE_RESULT => {
+            with_app(|a| a.on_update_result());
+            Some(0)
+        }
+        update::WM_UPDATE_QUIT => {
+            // The update helper is about to start the installer: save and quit.
+            with_app(|a| a.upd.quit_for_update = true);
+            quit();
             Some(0)
         }
         app::WM_TRAY => {
@@ -192,6 +207,12 @@ fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
 }
 
 fn main() {
+    // A verified update from the last run waits: let the helper install it first.
+    let cfg = companion_core::Config::load(&companion_core::paths::config_file()).unwrap_or_default();
+    if update::apply_pending_on_start(&cfg.updates) {
+        return;
+    }
+    drop(cfg);
     desktop::enable_per_monitor_dpi();
     unsafe {
         let hinst = GetModuleHandleW(null());
@@ -239,7 +260,10 @@ fn main() {
         if n == 1 {
             FindCloseChangeNotification(change);
         }
-        with_app(|a| a.shutdown());
+        with_app(|a| {
+            a.upd.on_exit(&a.cfg.updates);
+            a.shutdown();
+        });
         let app = APP.with(|a| a.borrow_mut().take());
         drop(app);
         DestroyWindow(main);

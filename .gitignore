@@ -8,3 +8,14 @@ target/
 *.tmp
 Thumbs.db
 tools/__pycache__/
+
+# Release output and signing keys (never commit a private key)
+/dist/
+*.key
+*.sec
+*.pem
+*.p12
+*.pfx
+*-sign
+id_ed25519
+id_rsa

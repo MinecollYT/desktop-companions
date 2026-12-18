@@ -1,2 +1,3 @@
 *.rgba binary
 *.png binary
+crates/updater/testdata/** -text

@@ -30,6 +30,7 @@ use crate::gfx::{self, Image, Layer, Sheet};
 use crate::layered::{Layered, TextBox, wide};
 use crate::sound::Player;
 use crate::text::{mmss, tr};
+use crate::update::{self, Updater};
 use crate::{assets, world};
 
 pub const T_TICK: usize = 1;
@@ -160,6 +161,8 @@ pub enum Cmd {
     AddPet(String),
     RemovePet(u32),
     Settings,
+    /// Install the update the check found (see `update`).
+    Update,
     Quit,
 }
 
@@ -218,6 +221,7 @@ pub struct App {
     prof: Option<Prof>,
     /// Gesammelte Fensterverschiebungen eines Ticks (BeginDeferWindowPos), null = sofort.
     defer: *mut core::ffi::c_void,
+    pub upd: Updater,
 }
 
 /// Zeitmessung pro Phase (nur mit DESKTOP_COMPANIONS_PROF=1), alle 10 s eine Zeile in prof.log.
@@ -386,10 +390,12 @@ impl App {
                 .and_then(|_| std::fs::File::create(paths::app_dir().join("prof.log")).ok())
                 .map(|f| Prof { file: Some(f), ..Prof::default() }),
             defer: std::ptr::null_mut(),
+            upd: Updater::default(),
         };
         app.refresh_monitors_raw(&cfg);
         app.apply_config(cfg, cfg_text, true);
         app.add_tray();
+        unsafe { SetTimer(main, update::T_UPDATE, update::FIRST_DELAY_MS, None) };
         app
     }
 
@@ -1649,6 +1655,34 @@ impl App {
         }
         let l = if self.cfg.sound.muted { self.t("menu.unmute") } else { self.t("menu.mute") };
         self.add(m, Cmd::ToggleMute, &l, 0);
+        let upd = match &self.upd.found {
+            Some(update::Found::Available(v)) => Some(("update.menu_install", v.clone())),
+            Some(update::Found::Ready(v)) => Some(("update.menu_restart", v.clone())),
+            None => None,
+        };
+        if let Some((key, v)) = upd {
+            let l = self.i18n.fmt(key, &[("version", &v)]);
+            self.add(m, Cmd::Update, &l, 0);
+        }
+    }
+
+    // ------------------------------------------------------------------ Updates (logic in `update`)
+
+    pub fn on_update_timer(&mut self) {
+        let fs = desktop::fullscreen_state();
+        let busy = self.focus.active(unix_now()) || fs.system_busy || fs.monitor.is_some();
+        let next = self.upd.on_timer(self.main, &self.cfg.updates, busy);
+        unsafe { SetTimer(self.main, update::T_UPDATE, next, None) };
+    }
+
+    pub fn on_update_result(&mut self) {
+        let Some((key, v)) = self.upd.on_result() else { return };
+        // No bubble during focus mode; the menu entry is there anyway.
+        if !self.focus.active(unix_now()) {
+            let msg = self.i18n.fmt(key, &[("version", &v)]);
+            let who = if self.pets.is_empty() { None } else { Some(0) };
+            self.bubble(who, &msg, 12.0);
+        }
     }
 
     /// Baut das Menue (im Borrow), Anzeige passiert ausserhalb (modale Schleife).
@@ -1819,6 +1853,7 @@ impl App {
                 }
             }
             Cmd::Settings => self.open_settings(),
+            Cmd::Update => self.upd.install_now(),
             Cmd::Quit => return false,
         }
         self.wake();
