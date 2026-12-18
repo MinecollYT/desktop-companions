@@ -1,0 +1,313 @@
+# Eingebauter Standard. Gleiches Format wie mods/<name>/mod.toml.
+# Pfade relativ zum Asset-Ordner der App.
+# Animationen ohne eigenen Eintrag kommen aus dem Standard-Layout (mods.rs STANDARD_ANIMS).
+# Anker: Pixel im 32x32-Frame, [x, y], Ursprung oben links.
+
+# ---------- Tiere ----------
+
+[[animal]]
+id = "alien"
+sheet = "animals/alien.png"
+speed = 1.0
+default_anchors = { head = [16, 5], eyes = [16, 11], neck = [16, 18], body = [16, 23] }
+sounds = { happy = ["sounds/alien/happy.ogg"], angry = ["sounds/alien/angry.ogg"], idle = ["sounds/alien/idle.ogg"], eat = ["sounds/alien/eat.ogg"], bite = ["sounds/alien/bite.ogg"], sleep = ["sounds/alien/sleep.ogg"], land = ["sounds/alien/land.ogg"] }
+
+[[animal]]
+id = "duck"
+sheet = "animals/duck.png"
+speed = 1.0
+default_anchors = { head = [15, 6], eyes = [15, 10], neck = [15, 16], body = [16, 22] }
+sounds = { happy = ["sounds/duck/quack1.ogg", "sounds/duck/quack2.ogg"], angry = ["sounds/duck/honk.ogg"], idle = ["sounds/duck/quack1.ogg"], eat = ["sounds/duck/eat.ogg"], bite = ["sounds/duck/honk.ogg"], sleep = ["sounds/duck/sleep.ogg"], land = ["sounds/duck/land.ogg"] }
+
+[[animal]]
+id = "crab"
+sheet = "animals/crab.png"
+speed = 1.2
+default_anchors = { head = [16, 12], eyes = [16, 14], neck = [16, 19], body = [16, 22] }
+sounds = { happy = ["sounds/crab/click.ogg"], angry = ["sounds/crab/snap.ogg"], idle = ["sounds/crab/click.ogg"], eat = ["sounds/crab/eat.ogg"], bite = ["sounds/crab/snap.ogg"], sleep = ["sounds/crab/sleep.ogg"], land = ["sounds/crab/land.ogg"] }
+
+[[animal]]
+id = "claude"
+sheet = "animals/claude.png"
+speed = 0.9
+default_anchors = { head = [16, 6], eyes = [16, 12], neck = [16, 19], body = [16, 23] }
+sounds = { happy = ["sounds/claude/happy.ogg"], angry = ["sounds/claude/angry.ogg"], idle = ["sounds/claude/idle.ogg"], eat = ["sounds/claude/eat.ogg"], bite = ["sounds/claude/bite.ogg"], sleep = ["sounds/claude/sleep.ogg"], land = ["sounds/claude/land.ogg"] }
+
+[[animal]]
+id = "cat"
+sheet = "animals/cat.png"
+speed = 1.1
+default_anchors = { head = [16, 7], eyes = [16, 11], neck = [16, 16], body = [17, 22] }
+sounds = { happy = ["sounds/cat/purr.ogg", "sounds/cat/meow.ogg"], angry = ["sounds/cat/hiss.ogg"], idle = ["sounds/cat/meow.ogg"], eat = ["sounds/cat/eat.ogg"], bite = ["sounds/cat/hiss.ogg"], sleep = ["sounds/cat/purr.ogg"], land = ["sounds/cat/land.ogg"] }
+
+[[animal]]
+id = "frog"
+sheet = "animals/frog.png"
+speed = 0.8
+default_anchors = { head = [16, 10], eyes = [16, 12], neck = [16, 18], body = [16, 22] }
+sounds = { happy = ["sounds/frog/ribbit.ogg"], angry = ["sounds/frog/croak.ogg"], idle = ["sounds/frog/ribbit.ogg"], eat = ["sounds/frog/eat.ogg"], bite = ["sounds/frog/croak.ogg"], sleep = ["sounds/frog/sleep.ogg"], land = ["sounds/frog/land.ogg"] }
+
+[[animal]]
+id = "penguin"
+sheet = "animals/penguin.png"
+speed = 0.7
+default_anchors = { head = [16, 4], eyes = [16, 9], neck = [16, 15], body = [16, 21] }
+sounds = { happy = ["sounds/penguin/happy.ogg"], angry = ["sounds/penguin/angry.ogg"], idle = ["sounds/penguin/idle.ogg"], eat = ["sounds/penguin/eat.ogg"], bite = ["sounds/penguin/angry.ogg"], sleep = ["sounds/penguin/sleep.ogg"], land = ["sounds/penguin/land.ogg"] }
+
+[[animal]]
+id = "slime"
+sheet = "animals/slime.png"
+speed = 0.8
+default_anchors = { head = [16, 12], eyes = [16, 17], neck = [16, 22], body = [16, 25] }
+sounds = { happy = ["sounds/slime/blob.ogg"], angry = ["sounds/slime/angry.ogg"], idle = ["sounds/slime/blob.ogg"], eat = ["sounds/slime/eat.ogg"], bite = ["sounds/slime/angry.ogg"], sleep = ["sounds/slime/sleep.ogg"], land = ["sounds/slime/splat.ogg"] }
+
+# ---------- Accessoires (nur ueber Geschenke) ----------
+
+[[item]]
+id = "cap"
+slot = "head"
+rarity = "common"
+sprite = "items/cap.png"
+pivot = [8, 14]
+
+[[item]]
+id = "party_hat"
+slot = "head"
+rarity = "uncommon"
+sprite = "items/party_hat.png"
+pivot = [8, 15]
+
+[[item]]
+id = "tophat"
+slot = "head"
+rarity = "rare"
+sprite = "items/tophat.png"
+pivot = [8, 15]
+
+[[item]]
+id = "wizard_hat"
+slot = "head"
+rarity = "epic"
+sprite = "items/wizard_hat.png"
+pivot = [8, 15]
+
+[[item]]
+id = "crown"
+slot = "head"
+rarity = "legendary"
+sprite = "items/crown.png"
+pivot = [8, 14]
+
+[[item]]
+id = "halo"
+slot = "head"
+rarity = "exotic"
+sprite = "items/halo.png"
+pivot = [8, 12]
+
+[[item]]
+id = "nerd_glasses"
+slot = "eyes"
+rarity = "common"
+sprite = "items/nerd_glasses.png"
+pivot = [8, 8]
+
+[[item]]
+id = "sunglasses"
+slot = "eyes"
+rarity = "uncommon"
+sprite = "items/sunglasses.png"
+pivot = [8, 8]
+
+[[item]]
+id = "monocle"
+slot = "eyes"
+rarity = "rare"
+sprite = "items/monocle.png"
+pivot = [8, 8]
+
+[[item]]
+id = "pixel_shades"
+slot = "eyes"
+rarity = "epic"
+sprite = "items/pixel_shades.png"
+pivot = [8, 8]
+
+[[item]]
+id = "bowtie"
+slot = "neck"
+rarity = "common"
+sprite = "items/bowtie.png"
+pivot = [8, 8]
+
+[[item]]
+id = "scarf"
+slot = "neck"
+rarity = "uncommon"
+sprite = "items/scarf.png"
+pivot = [8, 6]
+
+[[item]]
+id = "gold_chain"
+slot = "neck"
+rarity = "legendary"
+sprite = "items/gold_chain.png"
+pivot = [8, 6]
+
+[[item]]
+id = "backpack"
+slot = "body"
+rarity = "rare"
+sprite = "items/backpack.png"
+pivot = [8, 8]
+
+[[item]]
+id = "cape"
+slot = "body"
+rarity = "epic"
+sprite = "items/cape.png"
+pivot = [8, 4]
+
+[[item]]
+id = "rainbow_aura"
+slot = "body"
+rarity = "exotic"
+sprite = "items/rainbow_aura.png"
+pivot = [16, 16]
+
+# ---------- Futter (Shop) ----------
+
+[[item]]
+id = "bread"
+kind = "food"
+sprite = "items/bread.png"
+price = 5
+
+[[item]]
+id = "cookie"
+kind = "food"
+sprite = "items/cookie.png"
+price = 8
+
+[[item]]
+id = "fish"
+kind = "food"
+sprite = "items/fish.png"
+price = 12
+
+# ---------- Spielzeug (Shop) ----------
+
+[[item]]
+id = "ball"
+kind = "toy"
+sprite = "items/ball.png"
+price = 20
+
+[[item]]
+id = "yarn"
+kind = "toy"
+sprite = "items/yarn.png"
+price = 25
+
+[[item]]
+id = "rubber_duck"
+kind = "toy"
+sprite = "items/rubber_duck.png"
+price = 30
+
+# ---------- Deko (Shop) ----------
+
+[[item]]
+id = "snowglobe"
+kind = "decor"
+sprite = "items/snowglobe.png"
+price = 80
+
+[[item]]
+id = "plant"
+kind = "decor"
+sprite = "items/plant.png"
+price = 40
+
+[[item]]
+id = "lava_lamp"
+kind = "decor"
+sprite = "items/lava_lamp.png"
+price = 60
+
+# ---------- Achievements ----------
+
+[[achievement]]
+id = "first_pet"
+stat = "petted"
+threshold = 1
+
+[[achievement]]
+id = "pet_100"
+stat = "petted"
+threshold = 100
+
+[[achievement]]
+id = "fed_10"
+stat = "fed"
+threshold = 10
+
+[[achievement]]
+id = "thrown_10"
+stat = "thrown"
+threshold = 10
+
+[[achievement]]
+id = "bitten"
+stat = "bitten"
+threshold = 1
+
+[[achievement]]
+id = "cursor_thief"
+stat = "cursor_stolen"
+threshold = 5
+
+[[achievement]]
+id = "prankster"
+stat = "prank"
+threshold = 25
+
+[[achievement]]
+id = "gifts_10"
+stat = "gift_opened"
+threshold = 10
+
+[[achievement]]
+id = "gifts_100"
+stat = "gift_opened"
+threshold = 100
+
+[[achievement]]
+id = "legendary"
+stat = "legendary_found"
+threshold = 1
+
+[[achievement]]
+id = "exotic"
+stat = "exotic_found"
+threshold = 1
+
+[[achievement]]
+id = "shopper"
+stat = "item_bought"
+threshold = 10
+
+[[achievement]]
+id = "focus_10"
+stat = "focus_done"
+threshold = 10
+
+[[achievement]]
+id = "friends"
+stat = "pets_met"
+threshold = 20
+
+[[achievement]]
+id = "sulky"
+stat = "sulked"
+threshold = 5

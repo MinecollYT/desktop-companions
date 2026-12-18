@@ -1,0 +1,175 @@
+# English texts. Mods can add/override keys in mods/<name>/lang/en.toml.
+
+notes = [
+  "Drink some water.",
+  "Have you tried turning it off and on again?",
+  "I was here.",
+  "Your posture. Fix it.",
+  "Snacks would be nice.",
+  "Commit your changes.",
+  "Look out the window for a minute.",
+  "This note is a gift. No refunds.",
+  "Stretch your legs.",
+  "I saw what you typed.",
+]
+
+[app]
+name = "Desktop Companions"
+
+[animal]
+alien = "Alien"
+duck = "Duck"
+crab = "Crab"
+claude = "Claude"
+cat = "Cat"
+frog = "Frog"
+penguin = "Penguin"
+slime = "Slime"
+
+[rarity]
+common = "Common"
+uncommon = "Uncommon"
+rare = "Rare"
+epic = "Epic"
+legendary = "Legendary"
+exotic = "Exotic"
+
+[item]
+cap = "Cap"
+party_hat = "Party Hat"
+tophat = "Top Hat"
+wizard_hat = "Wizard Hat"
+crown = "Crown"
+halo = "Halo"
+nerd_glasses = "Nerd Glasses"
+sunglasses = "Sunglasses"
+monocle = "Monocle"
+pixel_shades = "Pixel Shades"
+bowtie = "Bow Tie"
+scarf = "Scarf"
+gold_chain = "Gold Chain"
+backpack = "Backpack"
+cape = "Cape"
+rainbow_aura = "Rainbow Aura"
+bread = "Bread"
+cookie = "Cookie"
+fish = "Fish"
+ball = "Ball"
+yarn = "Yarn"
+rubber_duck = "Rubber Duck"
+snowglobe = "Snow Globe"
+plant = "Plant"
+lava_lamp = "Lava Lamp"
+
+[ach]
+first_pet = "First Contact"
+first_pet_desc = "Pet a companion."
+pet_100 = "Petting Pro"
+pet_100_desc = "Pet companions 100 times."
+fed_10 = "Snack Bar"
+fed_10_desc = "Feed companions 10 times."
+thrown_10 = "Frequent Flyer"
+thrown_10_desc = "Throw companions 10 times."
+bitten = "Ouch"
+bitten_desc = "Annoy a companion until it bites."
+cursor_thief = "Cursor Thief"
+cursor_thief_desc = "Lose your cursor 5 times."
+prankster = "Chaos Agent"
+prankster_desc = "Suffer 25 pranks."
+gifts_10 = "Unwrapper"
+gifts_10_desc = "Open 10 gifts."
+gifts_100 = "Hoarder"
+gifts_100_desc = "Open 100 gifts."
+legendary = "Legend"
+legendary_desc = "Find a legendary item."
+exotic = "Out of This World"
+exotic_desc = "Find an exotic item."
+shopper = "Shopper"
+shopper_desc = "Buy 10 items."
+focus_10 = "Deep Work"
+focus_10_desc = "Finish 10 focus sessions."
+friends = "Best Friends"
+friends_desc = "Let companions meet 20 times."
+sulky = "Drama Queen"
+sulky_desc = "Take a toy away 5 times."
+
+[menu]
+pet = "Pet"
+feed = "Feed"
+accessories = "Accessories"
+gifts = "Gifts"
+shop = "Shop"
+achievements = "Achievements"
+focus_start = "Start focus mode"
+focus_stop = "Stop focus mode"
+alarms = "Alarms and reminders"
+add_pet = "Add companion"
+remove_pet = "Remove companion"
+settings = "Settings"
+mute = "Mute"
+unmute = "Unmute"
+quit = "Quit"
+
+[settings]
+title = "Settings"
+language = "Language"
+scale = "Size"
+volume = "Volume"
+autostart = "Start with Windows"
+hide_on_fullscreen = "Hide during fullscreen apps"
+multi_monitor = "Use all monitors"
+hold_esc = "Hold Esc to quit (seconds)"
+movement = "Movement"
+walk = "Walk around"
+windows_and_taskbar = "Stand on windows and taskbar"
+climb = "Climb edges"
+ceiling = "Walk on the ceiling"
+gravity = "Gravity"
+behavior = "Behavior"
+react_typing = "React to typing"
+sleep_when_idle = "Sleep when you are away"
+self_play = "Keep itself busy"
+chase_cursor = "Chase the cursor"
+sulk_on_toy_taken = "Sulk when the toy is taken"
+interact_pets = "Companions interact"
+mouse = "Mouse"
+pet_mouse = "Petting"
+feed_mouse = "Feeding"
+drag_throw = "Pick up and throw"
+steal_cursor = "Steal the cursor"
+bite = "Bite when provoked"
+context_menu = "Right-click menu"
+chaos = "Chaos"
+footprints = "Footprints"
+memes = "Bring memes and pictures"
+meme_folder = "Picture folder"
+notes = "Bring sticky notes"
+drag_windows = "Drag windows around"
+sound = "Sound"
+animal_sounds = "Animal sounds"
+
+[gift]
+ready = "A gift is waiting!"
+open = "Open gift"
+next_in = "Next gift in {time}"
+got = "You got: {item} ({rarity})"
+duplicate = "Duplicate! +{coins} coins"
+
+[shop]
+title = "Shop"
+coins = "{coins} coins"
+buy = "Buy"
+owned = "Owned"
+not_enough = "Not enough coins"
+
+[focus]
+active = "Focus mode: {time} left"
+done = "Focus session done. Nice work!"
+
+[alarm]
+ring = "Alarm: {label}"
+reminder = "Reminder: {label}"
+
+[achievement]
+unlocked = "Achievement unlocked: {name}"
+

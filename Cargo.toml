@@ -1,8 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/pets", "crates/settings"]
-# crates/core und crates/desktop werden parallel gebaut und nach Integration aufgenommen.
-exclude = ["crates/core", "crates/desktop", "prototypes"]
+members = ["crates/pets", "crates/settings", "crates/core", "crates/desktop"]
+exclude = ["prototypes"]
 
 [workspace.package]
 edition = "2024"

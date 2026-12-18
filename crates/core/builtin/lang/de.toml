@@ -1,0 +1,175 @@
+# Deutsche Texte. Mods koennen in mods/<name>/lang/de.toml ergaenzen/ueberschreiben.
+
+notes = [
+  "Trink mal was.",
+  "Schon mal aus- und wieder eingeschaltet?",
+  "Ich war hier.",
+  "Deine Haltung. Korrigier die.",
+  "Snacks wären nett.",
+  "Commit deine Änderungen.",
+  "Guck mal kurz aus dem Fenster.",
+  "Dieser Zettel ist ein Geschenk. Kein Umtausch.",
+  "Beine vertreten.",
+  "Ich hab gesehen, was du getippt hast.",
+]
+
+[app]
+name = "Desktop Companions"
+
+[animal]
+alien = "Alien"
+duck = "Ente"
+crab = "Krabbe"
+claude = "Claude"
+cat = "Katze"
+frog = "Frosch"
+penguin = "Pinguin"
+slime = "Schleim"
+
+[rarity]
+common = "Gewöhnlich"
+uncommon = "Ungewöhnlich"
+rare = "Selten"
+epic = "Episch"
+legendary = "Legendär"
+exotic = "Exotisch"
+
+[item]
+cap = "Kappe"
+party_hat = "Partyhut"
+tophat = "Zylinder"
+wizard_hat = "Zauberhut"
+crown = "Krone"
+halo = "Heiligenschein"
+nerd_glasses = "Nerdbrille"
+sunglasses = "Sonnenbrille"
+monocle = "Monokel"
+pixel_shades = "Pixelbrille"
+bowtie = "Fliege"
+scarf = "Schal"
+gold_chain = "Goldkette"
+backpack = "Rucksack"
+cape = "Umhang"
+rainbow_aura = "Regenbogen-Aura"
+bread = "Brot"
+cookie = "Keks"
+fish = "Fisch"
+ball = "Ball"
+yarn = "Wollknäuel"
+rubber_duck = "Quietscheente"
+snowglobe = "Schneekugel"
+plant = "Pflanze"
+lava_lamp = "Lavalampe"
+
+[ach]
+first_pet = "Erstkontakt"
+first_pet_desc = "Streichle einen Begleiter."
+pet_100 = "Streichelprofi"
+pet_100_desc = "Streichle 100 Mal."
+fed_10 = "Imbissbude"
+fed_10_desc = "Füttere 10 Mal."
+thrown_10 = "Vielflieger"
+thrown_10_desc = "Wirf Begleiter 10 Mal."
+bitten = "Autsch"
+bitten_desc = "Nerv einen Begleiter, bis er beißt."
+cursor_thief = "Cursordieb"
+cursor_thief_desc = "Verlier 5 Mal deinen Cursor."
+prankster = "Chaosagent"
+prankster_desc = "Überlebe 25 Streiche."
+gifts_10 = "Auspacker"
+gifts_10_desc = "Öffne 10 Geschenke."
+gifts_100 = "Sammler"
+gifts_100_desc = "Öffne 100 Geschenke."
+legendary = "Legende"
+legendary_desc = "Finde ein legendäres Item."
+exotic = "Nicht von dieser Welt"
+exotic_desc = "Finde ein exotisches Item."
+shopper = "Shoppingtour"
+shopper_desc = "Kauf 10 Items."
+focus_10 = "Tiefenarbeit"
+focus_10_desc = "Schließ 10 Fokus-Sitzungen ab."
+friends = "Beste Freunde"
+friends_desc = "Lass Begleiter sich 20 Mal treffen."
+sulky = "Dramaqueen"
+sulky_desc = "Nimm 5 Mal das Spielzeug weg."
+
+[menu]
+pet = "Streicheln"
+feed = "Füttern"
+accessories = "Accessoires"
+gifts = "Geschenke"
+shop = "Shop"
+achievements = "Achievements"
+focus_start = "Fokusmodus starten"
+focus_stop = "Fokusmodus beenden"
+alarms = "Wecker und Erinnerungen"
+add_pet = "Begleiter hinzufügen"
+remove_pet = "Begleiter entfernen"
+settings = "Einstellungen"
+mute = "Stumm"
+unmute = "Ton an"
+quit = "Beenden"
+
+[settings]
+title = "Einstellungen"
+language = "Sprache"
+scale = "Größe"
+volume = "Lautstärke"
+autostart = "Mit Windows starten"
+hide_on_fullscreen = "Bei Vollbild-Apps ausblenden"
+multi_monitor = "Alle Monitore nutzen"
+hold_esc = "Esc halten zum Beenden (Sekunden)"
+movement = "Bewegung"
+walk = "Herumlaufen"
+windows_and_taskbar = "Auf Fenstern und Taskleiste stehen"
+climb = "An Kanten klettern"
+ceiling = "An der Decke laufen"
+gravity = "Schwerkraft"
+behavior = "Verhalten"
+react_typing = "Auf Tippen reagieren"
+sleep_when_idle = "Schlafen, wenn du weg bist"
+self_play = "Sich selbst beschäftigen"
+chase_cursor = "Cursor jagen"
+sulk_on_toy_taken = "Beleidigt, wenn Spielzeug weg ist"
+interact_pets = "Begleiter interagieren"
+mouse = "Maus"
+pet_mouse = "Streicheln"
+feed_mouse = "Füttern"
+drag_throw = "Hochheben und werfen"
+steal_cursor = "Cursor klauen"
+bite = "Beißen bei Provokation"
+context_menu = "Rechtsklick-Menü"
+chaos = "Chaos"
+footprints = "Fußspuren"
+memes = "Memes und Bilder bringen"
+meme_folder = "Bilderordner"
+notes = "Notizzettel bringen"
+drag_windows = "Fenster herumziehen"
+sound = "Sound"
+animal_sounds = "Tiergeräusche"
+
+[gift]
+ready = "Ein Geschenk wartet!"
+open = "Geschenk öffnen"
+next_in = "Nächstes Geschenk in {time}"
+got = "Du hast: {item} ({rarity})"
+duplicate = "Doppelt! +{coins} Münzen"
+
+[shop]
+title = "Shop"
+coins = "{coins} Münzen"
+buy = "Kaufen"
+owned = "Gehört dir"
+not_enough = "Nicht genug Münzen"
+
+[focus]
+active = "Fokusmodus: noch {time}"
+done = "Fokus-Sitzung geschafft. Stark!"
+
+[alarm]
+ring = "Wecker: {label}"
+reminder = "Erinnerung: {label}"
+
+[achievement]
+unlocked = "Achievement freigeschaltet: {name}"
+

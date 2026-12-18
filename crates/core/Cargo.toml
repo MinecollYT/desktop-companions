@@ -1,0 +1,14 @@
+[package]
+name = "companion-core"
+version = "0.1.0"
+edition = "2024"
+description = "Plattformunabhaengige Logik fuer DesktopCompanions: Config, Mods, i18n, Physik, Verhalten, Sammeln, Timer"
+publish = false
+
+[lib]
+name = "companion_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
