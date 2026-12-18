@@ -3337,6 +3337,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "pets"
 version = "0.1.0"
 dependencies = [
+ "companion-core",
+ "desktop",
+ "png",
  "windows-sys 0.101.0",
 ]
 
@@ -4088,8 +4091,11 @@ dependencies = [
 name = "settings"
 version = "0.1.0"
 dependencies = [
+ "companion-core",
  "gpui",
  "gpui_platform",
+ "image",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

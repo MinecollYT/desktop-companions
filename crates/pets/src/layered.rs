@@ -1,0 +1,206 @@
+//! Layered Window mit eigener DIB-Section (premultiplied BGRA) und UpdateLayeredWindow.
+
+use std::ptr::{null, null_mut};
+
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(Some(0)).collect()
+}
+
+pub struct Layered {
+    pub hwnd: HWND,
+    dc: HDC,
+    dib: HBITMAP,
+    old: HGDIOBJ,
+    bits: *mut u32,
+    pub w: i32,
+    pub h: i32,
+    pub pos: (i32, i32),
+    pub visible: bool,
+}
+
+impl Layered {
+    /// `click_through` = WS_EX_TRANSPARENT (z. B. Fussspuren).
+    pub fn new(class: &[u16], w: i32, h: i32, click_through: bool) -> Layered {
+        let mut ex = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE;
+        if click_through {
+            ex |= WS_EX_TRANSPARENT;
+        }
+        unsafe {
+            let hinst = windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(null());
+            let hwnd = CreateWindowExW(ex, class.as_ptr(), null(), WS_POPUP, 0, 0, w, h, null_mut(), null_mut(), hinst, null());
+            let screen = GetDC(null_mut());
+            let dc = CreateCompatibleDC(screen);
+            ReleaseDC(null_mut(), screen);
+            let mut l = Layered { hwnd, dc, dib: null_mut(), old: null_mut(), bits: null_mut(), w: 0, h: 0, pos: (i32::MIN, i32::MIN), visible: false };
+            l.resize(w, h);
+            l
+        }
+    }
+
+    pub fn resize(&mut self, w: i32, h: i32) {
+        if w == self.w && h == self.h && !self.dib.is_null() {
+            return;
+        }
+        unsafe {
+            if !self.dib.is_null() {
+                SelectObject(self.dc, self.old);
+                DeleteObject(self.dib);
+            }
+            let mut bmi: BITMAPINFO = std::mem::zeroed();
+            bmi.bmiHeader = BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w.max(1),
+                biHeight: -h.max(1),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                ..std::mem::zeroed()
+            };
+            let mut bits: *mut core::ffi::c_void = null_mut();
+            self.dib = CreateDIBSection(self.dc, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+            self.old = SelectObject(self.dc, self.dib);
+            self.bits = bits as *mut u32;
+            self.w = w.max(1);
+            self.h = h.max(1);
+        }
+    }
+
+    pub fn buf(&mut self) -> &mut [u32] {
+        unsafe { std::slice::from_raw_parts_mut(self.bits, (self.w * self.h) as usize) }
+    }
+
+    /// Inhalt und Position setzen, `alpha` = Gesamtdeckkraft.
+    pub fn present(&mut self, x: i32, y: i32, alpha: u8) {
+        let pt = POINT { x, y };
+        let sz = SIZE { cx: self.w, cy: self.h };
+        let src = POINT { x: 0, y: 0 };
+        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: alpha, AlphaFormat: AC_SRC_ALPHA as u8 };
+        unsafe {
+            GdiFlush();
+            UpdateLayeredWindow(self.hwnd, null_mut(), &pt, &sz, self.dc, &src, 0, &blend, ULW_ALPHA);
+        }
+        self.pos = (x, y);
+        self.show(true);
+    }
+
+    /// Nur Deckkraft aendern (Inhalt bleibt).
+    pub fn set_alpha(&self, alpha: u8) {
+        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: alpha, AlphaFormat: AC_SRC_ALPHA as u8 };
+        unsafe {
+            UpdateLayeredWindow(self.hwnd, null_mut(), null(), null(), null_mut(), null(), 0, &blend, ULW_ALPHA);
+        }
+    }
+
+    /// Nur verschieben (ohne Neuzeichnen).
+    pub fn move_to(&mut self, x: i32, y: i32) {
+        if self.pos != (x, y) {
+            unsafe {
+                SetWindowPos(self.hwnd, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            self.pos = (x, y);
+        }
+    }
+
+    pub fn show(&mut self, on: bool) {
+        if self.visible != on {
+            unsafe { ShowWindow(self.hwnd, if on { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
+            self.visible = on;
+        }
+    }
+}
+
+impl Drop for Layered {
+    fn drop(&mut self) {
+        unsafe {
+            DestroyWindow(self.hwnd);
+            SelectObject(self.dc, self.old);
+            DeleteObject(self.dib);
+            DeleteDC(self.dc);
+        }
+    }
+}
+
+/// Textfeld: misst Text, zeichnet Hintergrund-Form und Text in ein Layered Window.
+/// GDI loescht beim Textzeichnen den Alphakanal; danach wird er aus der Form wiederhergestellt.
+pub struct TextBox<'a> {
+    pub text: &'a str,
+    pub bg: u32,
+    pub fg: u32,
+    pub border: u32,
+    pub max_w: i32,
+    pub font_px: i32,
+    pub pad: i32,
+    /// Pixel-Ecke (eckig abgeschnitten) und Zipfel unten.
+    pub tail: bool,
+}
+
+fn font(px: i32) -> HFONT {
+    let face = wide("Segoe UI");
+    unsafe {
+        CreateFontW(-px, 0, 0, 0, FW_SEMIBOLD as i32, 0, 0, 0, DEFAULT_CHARSET as u32, OUT_DEFAULT_PRECIS as u32, CLIP_DEFAULT_PRECIS as u32, CLEARTYPE_QUALITY as u32, (DEFAULT_PITCH | FF_DONTCARE) as u32, face.as_ptr())
+    }
+}
+
+fn colorref(c: u32) -> COLORREF {
+    // 0xRRGGBB -> 0x00BBGGRR
+    ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF)
+}
+
+impl TextBox<'_> {
+    /// Erzeugt das Fenster mit fertigem Inhalt (noch nicht gezeigt).
+    pub fn render(&self, class: &[u16]) -> Layered {
+        let text: Vec<u16> = self.text.encode_utf16().collect();
+        let tail_h = if self.tail { self.pad } else { 0 };
+        unsafe {
+            let f = font(self.font_px);
+            let mut l = Layered::new(class, 1, 1, false);
+            let old_font = SelectObject(l.dc, f);
+            let mut r = RECT { left: 0, top: 0, right: self.max_w - 2 * self.pad, bottom: 0 };
+            DrawTextW(l.dc, text.as_ptr(), text.len() as i32, &mut r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+            let (w, h) = (r.right + 2 * self.pad, r.bottom + 2 * self.pad + tail_h);
+            l.resize(w, h);
+            let body_h = h - tail_h;
+            let shape = |x: i32, y: i32| -> Option<u32> {
+                let b = self.pad / 3;
+                // Pixel-Ecken: 2x2 abgeschnitten
+                let corner = (x < b || x >= w - b) && (y < b || y >= body_h - b);
+                if y < body_h {
+                    if corner {
+                        return None;
+                    }
+                    let edge = x < b / 2 + 1 || x >= w - b / 2 - 1 || y < b / 2 + 1 || y >= body_h - b / 2 - 1;
+                    return Some(if edge { self.border } else { self.bg });
+                }
+                // Zipfel unten links
+                let ty = y - body_h;
+                let tx = x - self.pad;
+                (tx >= 0 && tx < tail_h - ty).then_some(if tx == 0 || tx == tail_h - ty - 1 { self.border } else { self.bg })
+            };
+            let buf = l.buf();
+            for y in 0..h {
+                for x in 0..w {
+                    buf[(y * w + x) as usize] = shape(x, y).map_or(0, |c| 0xFF00_0000 | c);
+                }
+            }
+            SetBkMode(l.dc, TRANSPARENT as i32);
+            SetTextColor(l.dc, colorref(self.fg));
+            let mut tr = RECT { left: self.pad, top: self.pad, right: w - self.pad, bottom: body_h - self.pad };
+            DrawTextW(l.dc, text.as_ptr(), text.len() as i32, &mut tr, DT_WORDBREAK | DT_NOPREFIX);
+            GdiFlush();
+            let buf = l.buf();
+            for y in 0..h {
+                for x in 0..w {
+                    let i = (y * w + x) as usize;
+                    buf[i] = if shape(x, y).is_some() { buf[i] | 0xFF00_0000 } else { 0 };
+                }
+            }
+            SelectObject(l.dc, old_font);
+            DeleteObject(f);
+            l
+        }
+    }
+}

@@ -5,8 +5,14 @@ use std::path::PathBuf;
 
 pub const APP_DIR_NAME: &str = "DesktopCompanions";
 
-/// `%APPDATA%\DesktopCompanions`
+/// Umgebungsvariable, die den App-Ordner ersetzt (Tests, portable Nutzung).
+pub const DIR_ENV: &str = "DESKTOP_COMPANIONS_DIR";
+
+/// `%APPDATA%\DesktopCompanions` oder `%DESKTOP_COMPANIONS_DIR%`.
 pub fn app_dir() -> PathBuf {
+    if let Some(d) = std::env::var_os(DIR_ENV).filter(|d| !d.is_empty()) {
+        return PathBuf::from(d);
+    }
     std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join(APP_DIR_NAME)
 }
 

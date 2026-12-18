@@ -3,17 +3,23 @@ name = "pets"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+build = "build.rs"
 
 [[bin]]
 name = "companions"
 path = "src/main.rs"
 
 [dependencies]
+companion-core = { path = "../core" }
+desktop = { path = "../desktop" }
+png = "0.18.1"
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Storage_FileSystem",
     "Win32_System_LibraryLoader",
-    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",
     "Win32_UI_HiDpi",

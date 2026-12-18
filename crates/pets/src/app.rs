@@ -1,0 +1,1335 @@
+//! Zustand des Tierprozesses: Tiere, Popups, Zeitplanung, Config/Save, Aktionen.
+//!
+//! Zeitplanung (alles Timer am unsichtbaren Hauptfenster):
+//! - T_TICK: 33 ms, solange sich etwas bewegt; sonst seltener (naechster Animationsframe,
+//!   hoechstens alle 500 ms fuer Eingabe-/Esc-Erkennung).
+//! - T_POP: Fussspuren-Fade (4 Hz, nur solange welche da sind) und Sprechblasen-Ende.
+//! - T_SCHED: One-Shot bis zum naechsten Wecker/Erinnerung/Geschenk/Fokus-Ende.
+//! - T_SAVE: Spielstand verzoegert speichern. T_RELOAD: Config nach Datei-Event neu laden.
+
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::rc::Rc;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use companion_core::behavior::State;
+use companion_core::mods::{AnimDef, Slot};
+use companion_core::{
+    Action, AnimalDef, Catalog, Config, Contact, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
+    Segment, SoundEvent, StatKind, paths, timers,
+};
+use desktop::{EscHold, Fullscreen, InputWatcher, Monitor, SurfaceWatcher, WindowId};
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::UI::Shell::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+use crate::gfx::{self, Image, Layer, Sheet};
+use crate::layered::{Layered, TextBox, wide};
+use crate::sound::Player;
+use crate::text::{mmss, tr};
+use crate::{assets, world};
+
+pub const T_TICK: usize = 1;
+pub const T_POP: usize = 2;
+pub const T_SCHED: usize = 3;
+pub const T_SAVE: usize = 4;
+pub const T_RELOAD: usize = 5;
+pub const WM_TRAY: u32 = WM_APP + 1;
+
+const ACTIVE_MS: u32 = 33;
+const STILL_MS: u32 = 500;
+const AUTOSTART_NAME: &str = "DesktopCompanions";
+
+pub fn unix_now() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+}
+
+struct Drag {
+    /// Cursor minus Fusspunkt beim Greifen.
+    off: (i32, i32),
+    start: (i32, i32),
+    moved: bool,
+}
+
+#[derive(Default)]
+struct Stroke {
+    last: Option<(i32, i32)>,
+    acc: f32,
+    since: Option<Instant>,
+}
+
+type DrawKey = (u32, u32, bool, bool, u32, u32);
+
+pub struct PetRt {
+    pub pet: Pet,
+    pub animal: String,
+    sheet: Rc<Sheet>,
+    layers: Vec<(Rc<Image>, [i32; 2], Slot)>,
+    layers_ver: u32,
+    pub win: Layered,
+    canvas: Image,
+    drawn: Option<DrawKey>,
+    scale: u32,
+    mouse: VecDeque<MouseEvent>,
+    drag: Option<Drag>,
+    stroke: Stroke,
+    hidden: bool,
+    move_acc: f32,
+}
+
+enum PopKind {
+    Footprint { born: f64, fade: f64 },
+    Bubble { until: f64 },
+    Note,
+    Meme,
+    Gift,
+}
+
+struct Popup {
+    win: Layered,
+    kind: PopKind,
+}
+
+#[derive(Clone, Debug)]
+pub enum Cmd {
+    Stroke(u32),
+    Feed(u32, String),
+    ToggleAcc(u32, String),
+    OpenGift,
+    FocusStart,
+    FocusStop,
+    ToggleMute,
+    TogglePause,
+    AddPet(String),
+    RemovePet(u32),
+    Settings,
+    Quit,
+}
+
+pub enum MenuReq {
+    Tray,
+    Pet(u32, i32, i32),
+}
+
+pub struct App {
+    pub main: HWND,
+    class: Vec<u16>,
+    cfg_path: PathBuf,
+    save_path: PathBuf,
+    pub cfg: Config,
+    cfg_text: String,
+    cfgs: Vec<Config>,
+    catalog: Catalog,
+    i18n: I18n,
+    lang: Lang,
+    save: SaveState,
+    save_text: String,
+    rng: Rng,
+    pub pets: Vec<PetRt>,
+    next_id: u32,
+    sheets: HashMap<String, Rc<Sheet>>,
+    items: HashMap<String, Option<Rc<Image>>>,
+    monitors: Vec<Monitor>,
+    segs: Vec<Segment>,
+    surf_dirty: bool,
+    watcher: SurfaceWatcher,
+    input: InputWatcher,
+    esc: EscHold,
+    fullscreen: Fullscreen,
+    last_update: Instant,
+    tick_ms: u32,
+    pop_ms: u32,
+    paused: bool,
+    focus: FocusTimer,
+    popups: Vec<Popup>,
+    sound: Player,
+    actions: Vec<Action>,
+    pending: Vec<(u32, Action)>,
+    nearby: Vec<Nearby>,
+    tray: NOTIFYICONDATAW,
+    pub taskbar_created: u32,
+    settings: Option<Child>,
+    pub menu_cmds: Vec<Cmd>,
+    pub menu_req: Option<MenuReq>,
+}
+
+fn is_moving_state(s: State) -> bool {
+    matches!(
+        s,
+        State::Walk
+            | State::Chase
+            | State::Climb { .. }
+            | State::CeilingWalk
+            | State::StealCursor { .. }
+            | State::DragWindow { .. }
+            | State::BringMeme
+            | State::BringNote
+            | State::Held
+    )
+}
+
+/// Effektiver Pixel-Faktor auf einem Monitor (Config-Groesse mal DPI, ganzzahlig).
+fn eff_scale(cfg: &Config, dpi: u32) -> u32 {
+    ((cfg.scale * dpi as f32 / 96.0).round() as u32).clamp(1, 32)
+}
+
+fn anim_frames(def: &AnimalDef, sheet: &Sheet, anim: &str) -> (u32, AnimDef) {
+    let a = def.anim(anim).cloned().unwrap_or_default();
+    let (row, frames) = sheet.frames_in(a.row, a.frames);
+    (row, AnimDef { frames, ..a })
+}
+
+impl App {
+    pub fn new(main: HWND, class: Vec<u16>) -> App {
+        let cfg_path = paths::config_file();
+        let save_path = paths::save_file();
+        let _ = std::fs::create_dir_all(paths::app_dir());
+        let cfg_text = std::fs::read_to_string(&cfg_path).unwrap_or_default();
+        let cfg = Config::from_toml(&cfg_text).unwrap_or_default();
+        let lang = Lang::from_code(&cfg.language);
+        let mods = paths::mods_dir();
+        let (catalog, _) = Catalog::load(Some(&mods));
+        let (i18n, _) = I18n::load(lang, Some(&mods));
+        let save_text = std::fs::read_to_string(&save_path).unwrap_or_default();
+        let save: SaveState = toml_load_save(&save_path);
+        let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+        let mut tray: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+        tray.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+        tray.hWnd = main;
+        tray.uID = 1;
+        tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        tray.uCallbackMessage = WM_TRAY;
+        for (d, c) in tray.szTip.iter_mut().zip("Desktop Companions".encode_utf16()) {
+            *d = c;
+        }
+        let mut app = App {
+            main,
+            class,
+            cfg_path,
+            save_path,
+            cfg: Config::default(),
+            cfg_text: String::new(),
+            cfgs: Vec::new(),
+            catalog,
+            i18n,
+            lang,
+            save,
+            save_text,
+            rng: Rng::new(seed),
+            pets: Vec::new(),
+            next_id: 1,
+            sheets: HashMap::new(),
+            items: HashMap::new(),
+            monitors: Vec::new(),
+            segs: Vec::new(),
+            surf_dirty: true,
+            watcher: SurfaceWatcher::install(),
+            input: InputWatcher::new(),
+            esc: EscHold::new(),
+            fullscreen: Fullscreen::default(),
+            last_update: Instant::now(),
+            tick_ms: 0,
+            pop_ms: 0,
+            paused: false,
+            focus: FocusTimer::default(),
+            popups: Vec::new(),
+            sound: Player::default(),
+            actions: Vec::with_capacity(16),
+            pending: Vec::with_capacity(16),
+            nearby: Vec::with_capacity(8),
+            tray,
+            taskbar_created: unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) },
+            settings: None,
+            menu_cmds: Vec::new(),
+            menu_req: None,
+        };
+        app.refresh_monitors_raw(&cfg);
+        app.apply_config(cfg, cfg_text, true);
+        app.add_tray();
+        app
+    }
+
+    // ------------------------------------------------------------------ Config
+
+    fn refresh_monitors_raw(&mut self, cfg: &Config) {
+        self.monitors = desktop::monitors();
+        if !cfg.multi_monitor {
+            world::filter_primary(&mut self.monitors);
+        }
+        self.surf_dirty = true;
+    }
+
+    pub fn refresh_monitors(&mut self) {
+        let cfg = self.cfg.clone();
+        self.refresh_monitors_raw(&cfg);
+        for p in &mut self.pets {
+            p.drawn = None;
+        }
+        self.wake();
+    }
+
+    /// Neue Config uebernehmen: Sprache, Katalog, Tiere abgleichen, Autostart.
+    fn apply_config(&mut self, cfg: Config, text: String, first: bool) {
+        let lang = Lang::from_code(&cfg.language);
+        let mods = paths::mods_dir();
+        if !first {
+            let (c, _) = Catalog::load(Some(&mods));
+            self.catalog = c;
+            if lang != self.lang {
+                self.i18n = I18n::load(lang, Some(&mods)).0;
+            }
+            self.sheets.clear();
+            self.items.clear();
+        }
+        self.lang = lang;
+        let mm_changed = cfg.multi_monitor != self.cfg.multi_monitor;
+        self.cfg = cfg;
+        self.cfg_text = text;
+        self.cfgs.clear();
+        if mm_changed && !first {
+            let c = self.cfg.clone();
+            self.refresh_monitors_raw(&c);
+        }
+        self.sync_autostart();
+        self.reconcile_pets();
+        self.update_tray_icon();
+        let now = unix_now();
+        timers::due_reminders(&mut self.cfg.reminders, now);
+        self.surf_dirty = true;
+        self.wake();
+        self.reschedule();
+    }
+
+    fn sync_autostart(&self) {
+        let have = desktop::autostart_command(AUTOSTART_NAME);
+        if self.cfg.autostart {
+            if let Some(cmd) = desktop::current_exe_command()
+                && have.as_deref() != Some(cmd.as_str())
+            {
+                let _ = desktop::set_autostart(AUTOSTART_NAME, &cmd);
+            }
+        } else if have.is_some() {
+            let _ = desktop::remove_autostart(AUTOSTART_NAME);
+        }
+    }
+
+    /// Nach Datei-Event: neu laden, wenn sich Config oder Spielstand wirklich geaendert haben.
+    pub fn reload_files(&mut self) {
+        if let Ok(text) = std::fs::read_to_string(&self.cfg_path)
+            && text != self.cfg_text
+        {
+            match Config::from_toml(&text) {
+                Ok(c) => self.apply_config(c, text, false),
+                Err(_) => self.cfg_text = text, // halb geschrieben/kaputt: alte Config behalten
+            }
+        }
+        if let Ok(text) = std::fs::read_to_string(&self.save_path)
+            && text != self.save_text
+            && let Ok(s) = SaveState::load(&self.save_path)
+        {
+            // z. B. Einkauf in den Einstellungen
+            self.save = s;
+            self.save_text = text;
+            self.reconcile_pets();
+            self.reschedule();
+        }
+    }
+
+    fn save_config(&mut self) {
+        if self.cfg.save(&self.cfg_path).is_ok() {
+            self.cfg_text = std::fs::read_to_string(&self.cfg_path).unwrap_or_default();
+        }
+    }
+
+    pub fn save_now(&mut self) {
+        unsafe { KillTimer(self.main, T_SAVE) };
+        if self.save.save(&self.save_path).is_ok() {
+            self.save_text = std::fs::read_to_string(&self.save_path).unwrap_or_default();
+        }
+    }
+
+    fn save_later(&self) {
+        unsafe { SetTimer(self.main, T_SAVE, 3000, None) };
+    }
+
+    fn cfg_for(cfgs: &mut Vec<Config>, base: &Config, s: u32) -> usize {
+        if let Some(i) = cfgs.iter().position(|c| c.scale == s as f32) {
+            return i;
+        }
+        let mut c = base.clone();
+        c.scale = s as f32;
+        cfgs.push(c);
+        cfgs.len() - 1
+    }
+
+    // ------------------------------------------------------------------ Tiere
+
+    fn sheet_for(&mut self, animal: &str) -> (Rc<Sheet>, String) {
+        let id = if self.catalog.animal(animal).is_some() { animal.to_string() } else { self.catalog.animals.first().map(|a| a.id.clone()).unwrap_or_default() };
+        if let Some(s) = self.sheets.get(&id) {
+            return (s.clone(), id);
+        }
+        let s = Rc::new(match self.catalog.animal(&id) {
+            Some(def) => assets::animal_sheet(def),
+            None => assets::animal_sheet(&AnimalDef { id: "duck".into(), ..Default::default() }),
+        });
+        self.sheets.insert(id.clone(), s.clone());
+        (s, id)
+    }
+
+    fn layers_for(&mut self, accessories: &[String]) -> Vec<(Rc<Image>, [i32; 2], Slot)> {
+        let mut v = Vec::new();
+        for id in accessories {
+            let Some(it) = self.catalog.item(id) else { continue };
+            let Some(slot) = it.slot else { continue };
+            let img = self.items.entry(id.clone()).or_insert_with(|| assets::item_image(it).map(Rc::new)).clone();
+            if let Some(img) = img {
+                v.push((img, [it.pivot[0] as i32, it.pivot[1] as i32], slot));
+            }
+        }
+        v
+    }
+
+    fn spawn_pos(&self, i: usize, n: usize) -> (f32, f32) {
+        let m = self.monitors.iter().find(|m| m.primary).or(self.monitors.first());
+        let w = m.map_or(desktop::Rect::new(0, 0, 1920, 1040), |m| m.work);
+        let x = w.left + (w.width() as usize * (i + 1) / (n + 1)) as i32;
+        (x as f32, (w.top + w.height() / 3) as f32)
+    }
+
+    /// Laufende Tiere an `cfg.pets` angleichen (Position bleibt, wenn das Tier gleich bleibt).
+    fn reconcile_pets(&mut self) {
+        let want: Vec<_> = self.cfg.pets.clone();
+        self.pets.truncate(want.len());
+        for (i, pc) in want.iter().enumerate() {
+            let (sheet, id) = self.sheet_for(&pc.animal);
+            let layers = self.layers_for(&pc.accessories);
+            let speed = self.catalog.animal(&id).map_or(1.0, |a| a.speed);
+            if let Some(p) = self.pets.get_mut(i)
+                && p.animal == id
+            {
+                p.sheet = sheet;
+                p.layers = layers;
+                p.layers_ver += 1;
+                p.pet.speed_mul = speed;
+                p.drawn = None;
+                continue;
+            }
+            let (x, y) = self.spawn_pos(i, want.len());
+            let mut pet = Pet::new(self.next_id, x, y, speed);
+            pet.facing = if self.rng.chance(0.5) { 1 } else { -1 };
+            self.next_id += 1;
+            let cs = gfx::canvas_size(sheet.fs);
+            let rt = PetRt {
+                pet,
+                animal: id,
+                win: Layered::new(&self.class, cs as i32, cs as i32, false),
+                canvas: Image::new(cs, cs),
+                sheet,
+                layers,
+                layers_ver: 0,
+                drawn: None,
+                scale: 1,
+                mouse: VecDeque::new(),
+                drag: None,
+                stroke: Stroke::default(),
+                hidden: false,
+                move_acc: 0.0,
+            };
+            if i < self.pets.len() {
+                self.pets[i] = rt;
+            } else {
+                self.pets.push(rt);
+            }
+        }
+        self.wake();
+    }
+
+    fn pet_index(&self, id: u32) -> Option<usize> {
+        self.pets.iter().position(|p| p.pet.id == id)
+    }
+
+    pub fn pet_by_hwnd(&self, h: HWND) -> Option<usize> {
+        self.pets.iter().position(|p| p.win.hwnd == h)
+    }
+
+    fn render(&mut self, i: usize) {
+        let p = &mut self.pets[i];
+        let Some(def) = self.catalog.animal(&p.animal) else { return };
+        let mon = world::monitor_at(&self.monitors, p.pet.body.x as i32, p.pet.body.y as i32 - 1);
+        let s = mon.map_or(eff_scale(&self.cfg, 96), |m| eff_scale(&self.cfg, m.dpi));
+        let hide = self.cfg.hide_on_fullscreen && mon.is_some_and(|m| self.fullscreen.hides(m));
+        if hide != p.hidden {
+            p.hidden = hide;
+            p.drawn = None;
+            p.win.show(!hide);
+        }
+        if hide {
+            return;
+        }
+        p.scale = s;
+        let sheet = p.sheet.clone();
+        let anim = p.pet.anim.as_str();
+        let (row, ad) = anim_frames(def, &sheet, anim);
+        let col = ad.frame_at(p.pet.anim_time);
+        let mirror = p.pet.facing < 0;
+        let flip = matches!(p.pet.body.contact, Contact::Ceiling { .. });
+        let fs = sheet.fs as i32;
+        let pad = gfx::pad(sheet.fs) as i32;
+        let cw = gfx::canvas_size(sheet.fs) as i32 * s as i32;
+        let si = s as i32;
+        let mut x = p.pet.body.x.round() as i32 - cw / 2;
+        if let Contact::Wall { side, .. } = p.pet.body.contact {
+            x -= side as i32 * fs * 3 / 8 * si;
+        }
+        let foot = sheet.foot as i32;
+        let y = p.pet.body.y.round() as i32 - if flip { (pad + foot) * si } else { (pad + fs - foot) * si };
+        let key = (row, col, mirror, flip, s, p.layers_ver);
+        if p.drawn == Some(key) {
+            p.win.move_to(x, y);
+            return;
+        }
+        let layers: Vec<Layer> = p
+            .layers
+            .iter()
+            .filter_map(|(img, pivot, slot)| {
+                def.anchor(anim, col, *slot).map(|a| Layer { img, pivot: *pivot, anchor: [a[0] as i32, a[1] as i32] })
+            })
+            .collect();
+        gfx::compose(&sheet, row, col, &layers, mirror, flip, &mut p.canvas);
+        p.win.resize(cw, cw);
+        gfx::scale_into(&p.canvas, s, p.win.buf());
+        p.win.present(x, y, 255);
+        p.drawn = Some(key);
+    }
+
+    // ------------------------------------------------------------------ Takt
+
+    /// Bald einen Tick ausfuehren (z. B. nach Mausereignis oder Fensterbewegung).
+    pub fn wake(&mut self) {
+        self.set_tick(ACTIVE_MS);
+    }
+
+    fn set_tick(&mut self, ms: u32) {
+        if ms == 0 {
+            if self.tick_ms != 0 {
+                unsafe { KillTimer(self.main, T_TICK) };
+            }
+        } else if ms != self.tick_ms {
+            unsafe { SetTimer(self.main, T_TICK, ms, None) };
+        }
+        self.tick_ms = ms;
+    }
+
+    /// Nach jeder Nachrichtenrunde: hat ein WinEvent-Hook Fensteraenderungen gemeldet?
+    pub fn check_surfaces(&mut self) {
+        if self.watcher.take_dirty() {
+            self.on_surfaces_dirty();
+        }
+    }
+
+    pub fn on_surfaces_dirty(&mut self) {
+        self.surf_dirty = true;
+        if self.tick_ms != ACTIVE_MS && !self.paused {
+            self.wake();
+        }
+    }
+
+    fn rescan(&mut self) {
+        self.surf_dirty = false;
+        let min_len = (16.0 * self.cfg.scale) as i32;
+        let surf = world::surfaces_for(&self.monitors, min_len);
+        world::to_segments(&surf, &self.monitors, &mut self.segs);
+        if self.cfg.hide_on_fullscreen {
+            self.fullscreen = desktop::fullscreen_state();
+        } else {
+            self.fullscreen = Fullscreen::default();
+        }
+    }
+
+    pub fn tick(&mut self) -> bool {
+        let now = Instant::now();
+        let dt = now.duration_since(self.last_update).as_secs_f32();
+        self.last_update = now;
+        let hold = self.cfg.hold_esc_quit_secs;
+        if hold > 0.0 && self.esc.tick().as_secs_f32() >= hold {
+            return false;
+        }
+        if self.paused {
+            self.set_tick(if hold > 0.0 { STILL_MS } else { 0 });
+            return true;
+        }
+        if self.surf_dirty {
+            self.rescan();
+        }
+        let act = self.input.poll();
+        let (cx, cy) = desktop::cursor_pos();
+        let focus = self.focus.active(unix_now());
+        let idle_secs = act.idle_ms as f32 / 1000.0;
+        for i in 0..self.pets.len() {
+            self.nearby.clear();
+            for (j, o) in self.pets.iter().enumerate() {
+                if j != i {
+                    self.nearby.push(Nearby { id: o.pet.id, x: o.pet.body.x, y: o.pet.body.y });
+                }
+            }
+            let p = &mut self.pets[i];
+            let mouse = match &p.drag {
+                Some(d) if d.moved && p.pet.state == State::Held => {
+                    p.mouse.pop_front().or(Some(MouseEvent::GrabMove { x: (cx - d.off.0) as f32, y: (cy - d.off.1) as f32 }))
+                }
+                _ => p.mouse.pop_front(),
+            };
+            let ci = Self::cfg_for(&mut self.cfgs, &self.cfg, p.scale);
+            let inp = Input {
+                dt,
+                idle_secs,
+                typing: act.typing,
+                cursor: [cx as f32, cy as f32],
+                mouse,
+                nearby: &self.nearby,
+                focus,
+                segments: &self.segs,
+            };
+            self.actions.clear();
+            p.pet.update(&inp, &self.cfgs[ci], &mut self.rng, &mut self.actions);
+            let id = p.pet.id;
+            self.pending.extend(self.actions.iter().map(|a| (id, *a)));
+            self.render(i);
+        }
+        let pending = std::mem::take(&mut self.pending);
+        for &(id, a) in &pending {
+            self.do_action(id, a);
+        }
+        self.pending = pending;
+        self.pending.clear();
+        let next = self.next_interval();
+        self.set_tick(next);
+        true
+    }
+
+    fn next_interval(&self) -> u32 {
+        let gravity = self.cfg.movement.gravity;
+        let mut ms = STILL_MS;
+        for p in &self.pets {
+            let b = &p.pet.body;
+            let moving = b.vx != 0.0
+                || b.vy != 0.0
+                || (b.in_air() && gravity && !p.hidden)
+                || is_moving_state(p.pet.state)
+                || p.drag.is_some()
+                || !p.mouse.is_empty();
+            if moving {
+                return ACTIVE_MS;
+            }
+            if p.hidden {
+                continue;
+            }
+            if let Some(def) = self.catalog.animal(&p.animal) {
+                let (_, ad) = anim_frames(def, &p.sheet, p.pet.anim.as_str());
+                let t = p.pet.anim_time;
+                let done = !ad.looped && ad.frame_at(t) + 1 >= ad.frames;
+                if ad.frames > 1 && ad.fps > 0.0 && !done {
+                    let next = ((t * ad.fps).floor() + 1.0) / ad.fps - t;
+                    ms = ms.min((next * 1000.0).ceil() as u32 + 1);
+                }
+            }
+        }
+        ms.max(ACTIVE_MS)
+    }
+
+    // ------------------------------------------------------------------ Aktionen
+
+    fn do_action(&mut self, id: u32, a: Action) {
+        let Some(i) = self.pet_index(id) else { return };
+        match a {
+            Action::SetAnim(_) => {}
+            Action::Sound(ev) => self.play_sound(i, ev),
+            Action::Footprint { x, y, facing } => self.spawn_footprint(i, x, y, facing),
+            Action::MoveWindow { window, dx, .. } => {
+                if self.cfg.chaos.drag_windows {
+                    let p = &mut self.pets[i];
+                    p.move_acc += dx;
+                    let step = p.move_acc.trunc() as i32;
+                    if step != 0 {
+                        p.move_acc -= step as f32;
+                        let _ = desktop::move_window(WindowId(window as isize), step, 0);
+                    }
+                }
+            }
+            Action::SetCursor { x, y } => {
+                if self.cfg.mouse.steal_cursor {
+                    desktop::set_cursor_pos(x as i32, y as i32);
+                }
+            }
+            Action::SpawnMeme { x, y, seed } => self.spawn_meme(i, x, y, seed),
+            Action::SpawnNote { x, y, seed } => {
+                let text = self.i18n.note(seed).to_string();
+                if !text.is_empty() {
+                    self.spawn_text(i, x, y, &text, PopKind::Note);
+                }
+            }
+            Action::OpenMenu { x, y } => self.menu_req = Some(MenuReq::Pet(id, x as i32, y as i32)),
+            Action::Stat(k) => self.stat(i, k),
+        }
+    }
+
+    fn stat(&mut self, i: usize, k: StatKind) {
+        self.save.record(k, 1);
+        self.check_achievements(i);
+    }
+
+    fn check_achievements(&mut self, i: usize) {
+        for ach in self.save.check_achievements(&self.catalog) {
+            let key = self.catalog.achievements.iter().find(|a| a.id == ach).map_or(format!("ach.{ach}"), |a| a.name_key.clone());
+            let name = tr(&self.i18n, self.lang, &key).to_string();
+            let msg = self.i18n.fmt("achievement.unlocked", &[("name", &name)]);
+            self.bubble(Some(i), &msg, 6.0);
+        }
+        self.save_later();
+    }
+
+    fn play_sound(&mut self, i: usize, ev: SoundEvent) {
+        let vol = self.cfg.effective_volume();
+        if vol <= 0.0 {
+            return;
+        }
+        let Some(def) = self.catalog.animal(&self.pets[i].animal) else { return };
+        let Some(list) = def.sounds.get(ev.key()).filter(|l| !l.is_empty()) else { return };
+        let path = &list[self.rng.below(list.len())];
+        if let Some(wav) = assets::load(def.base_dir.as_deref(), path) {
+            self.sound.play(&wav, vol);
+        }
+    }
+
+    // ------------------------------------------------------------------ Popups
+
+    fn pet_scale(&self, i: Option<usize>) -> u32 {
+        i.and_then(|i| self.pets.get(i)).map_or_else(|| eff_scale(&self.cfg, 96), |p| p.scale.max(1))
+    }
+
+    fn work_at(&self, x: i32, y: i32) -> desktop::Rect {
+        world::monitor_at(&self.monitors, x, y).map_or(desktop::Rect::new(0, 0, 1920, 1080), |m| m.work)
+    }
+
+    fn place(&self, w: i32, h: i32, x: i32, y: i32) -> (i32, i32) {
+        let wa = self.work_at(x, y);
+        (x.clamp(wa.left, (wa.right - w).max(wa.left)), y.clamp(wa.top, (wa.bottom - h).max(wa.top)))
+    }
+
+    fn spawn_footprint(&mut self, i: usize, x: f32, y: f32, facing: i8) {
+        let s = self.pets[i].scale as i32;
+        // 4x3-Pixel-Abdruck in dunklem Grau
+        const PRINT: [&str; 3] = [".##.", "####", ".##."];
+        let (w, h) = (4 * s, 3 * s);
+        let mut win = Layered::new(&self.class, w, h, true);
+        let buf = win.buf();
+        for (ry, row) in PRINT.iter().enumerate() {
+            for (rx, c) in row.chars().enumerate() {
+                if c == '#' {
+                    for dy in 0..s {
+                        for dx in 0..s {
+                            buf[((ry as i32 * s + dy) * w + rx as i32 * s + dx) as usize] = gfx::premul(60, 50, 45, 150);
+                        }
+                    }
+                }
+            }
+        }
+        let off = if facing > 0 { -w } else { 0 };
+        win.present(x as i32 + off, y as i32 - h, 255);
+        let fade = self.cfg.chaos.footprint_fade_secs as f64;
+        self.popups.push(Popup { win, kind: PopKind::Footprint { born: unix_now(), fade } });
+        self.schedule_popups();
+    }
+
+    fn text_box<'a>(&self, text: &'a str, note: bool, s: u32) -> TextBox<'a> {
+        let px = |v: i32| v * s as i32 / 2;
+        if note {
+            TextBox { text, bg: 0xFFF1A6, fg: 0x3A3020, border: 0xC9A93E, max_w: px(200), font_px: px(14), pad: px(10), tail: false }
+        } else {
+            TextBox { text, bg: 0xFFFFFF, fg: 0x1E2430, border: 0x1E2430, max_w: px(240), font_px: px(13), pad: px(8), tail: true }
+        }
+    }
+
+    fn spawn_text(&mut self, i: usize, x: f32, y: f32, text: &str, kind: PopKind) {
+        let s = self.pet_scale(Some(i));
+        let mut win = self.text_box(text, true, s).render(&self.class);
+        let (px, py) = self.place(win.w, win.h, x as i32 - win.w / 2, y as i32 - win.h);
+        win.present(px, py, 255);
+        self.popups.push(Popup { win, kind });
+    }
+
+    /// Sprechblase ueber einem Tier (oder Bildschirmmitte), verschwindet nach `secs` oder per Klick.
+    pub fn bubble(&mut self, i: Option<usize>, text: &str, secs: f64) {
+        let s = self.pet_scale(i);
+        let mut win = self.text_box(text, false, s).render(&self.class);
+        let (ax, ay) = match i.and_then(|i| self.pets.get(i)) {
+            Some(p) => (p.pet.body.x as i32, p.pet.body.y as i32 - (gfx::canvas_size(p.sheet.fs) * p.scale) as i32),
+            None => {
+                let wa = self.work_at(0, 0);
+                (wa.left + wa.width() / 2, wa.top + wa.height() / 2)
+            }
+        };
+        let (px, py) = self.place(win.w, win.h, ax - win.w / 4, ay - win.h);
+        win.present(px, py, 255);
+        self.popups.push(Popup { win, kind: PopKind::Bubble { until: unix_now() + secs } });
+        self.schedule_popups();
+    }
+
+    fn spawn_meme(&mut self, i: usize, x: f32, y: f32, seed: u32) {
+        let dir = if self.cfg.chaos.meme_folder.is_empty() { paths::memes_dir() } else { PathBuf::from(&self.cfg.chaos.meme_folder) };
+        let Ok(rd) = std::fs::read_dir(&dir) else { return };
+        let mut files: Vec<PathBuf> = rd
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")))
+            .collect();
+        if files.is_empty() {
+            return;
+        }
+        files.sort();
+        let path = &files[seed as usize % files.len()];
+        let Some(img) = std::fs::read(path).ok().and_then(|b| Image::from_png(&b)) else { return };
+        let s = self.pet_scale(Some(i)) as f32;
+        let max = 120.0 * s;
+        let k = (max / img.w.max(img.h) as f32).min(s);
+        let (w, h) = (((img.w as f32 * k) as i32).max(1), ((img.h as f32 * k) as i32).max(1));
+        let mut win = Layered::new(&self.class, w, h, false);
+        let buf = win.buf();
+        for y in 0..h {
+            let sy = ((y as f32 / k) as u32).min(img.h - 1);
+            for x in 0..w {
+                let sx = ((x as f32 / k) as u32).min(img.w - 1);
+                buf[(y * w + x) as usize] = img.get(sx, sy);
+            }
+        }
+        let (px, py) = self.place(w, h, x as i32 - w / 2, y as i32 - h);
+        win.present(px, py, 255);
+        self.popups.push(Popup { win, kind: PopKind::Meme });
+    }
+
+    fn spawn_gift(&mut self) {
+        if self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift)) || self.pets.is_empty() {
+            return;
+        }
+        const GIFT: [&str; 12] = [
+            "...rr..rr...", "....rrrr....", "rrrrrrrrrrrr", "bbbbbrrbbbbb", "bbbbbrrbbbbb", "bbbbbrrbbbbb", //
+            ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.", ".BBBBrrBBBB.",
+        ];
+        let i = self.rng.below(self.pets.len());
+        let s = self.pets[i].scale.max(1) as i32;
+        let (w, h) = (12 * s, 12 * s);
+        let mut win = Layered::new(&self.class, w, h, false);
+        let buf = win.buf();
+        for (ry, row) in GIFT.iter().enumerate() {
+            for (rx, c) in row.chars().enumerate() {
+                let col = match c {
+                    'r' => gfx::premul(0xE5, 0x4B, 0x4B, 255),
+                    'b' => gfx::premul(0x5B, 0x8D, 0xEF, 255),
+                    'B' => gfx::premul(0x45, 0x6F, 0xC8, 255),
+                    _ => 0,
+                };
+                for dy in 0..s {
+                    for dx in 0..s {
+                        buf[((ry as i32 * s + dy) * w + rx as i32 * s + dx) as usize] = col;
+                    }
+                }
+            }
+        }
+        let p = &self.pets[i].pet.body;
+        let gx = p.x as i32 + if self.pets[i].pet.facing > 0 { 12 * s } else { -24 * s };
+        let (px, py) = self.place(w, h, gx, p.y as i32 - h);
+        win.present(px, py, 255);
+        self.popups.push(Popup { win, kind: PopKind::Gift });
+        let msg = tr(&self.i18n, self.lang, "gift.ready").to_string();
+        self.bubble(Some(i), &msg, 5.0);
+    }
+
+    fn open_gift(&mut self) {
+        self.popups.retain(|p| !matches!(p.kind, PopKind::Gift));
+        let now = unix_now() as i64;
+        let res = self.save.open_gift(&self.catalog, &self.cfg.gifts, &mut self.rng, now);
+        if let Some(r) = res {
+            let item_key = self.catalog.item(&r.item).map_or(format!("item.{}", r.item), |it| it.name_key.clone());
+            let item = tr(&self.i18n, self.lang, &item_key).to_string();
+            let rarity = tr(&self.i18n, self.lang, r.rarity.key()).to_string();
+            let mut msg = self.i18n.fmt("gift.got", &[("item", &item), ("rarity", &rarity)]);
+            if r.duplicate {
+                msg.push('\n');
+                msg += &self.i18n.fmt("gift.duplicate", &[("coins", &r.coins.to_string())]);
+            }
+            let who = if self.pets.is_empty() { None } else { Some(0) };
+            self.bubble(who, &msg, 8.0);
+            if let Some(i) = who {
+                self.play_sound(i, SoundEvent::Happy);
+                self.check_achievements(i);
+            }
+            self.save_now();
+        }
+        self.reschedule();
+    }
+
+    pub fn popup_by_hwnd(&self, h: HWND) -> Option<usize> {
+        self.popups.iter().position(|p| p.win.hwnd == h)
+    }
+
+    /// Klick auf Popup. Rueckgabe: Ereignis behandelt.
+    pub fn popup_click(&mut self, idx: usize) {
+        match self.popups[idx].kind {
+            PopKind::Gift => self.open_gift(),
+            PopKind::Footprint { .. } => {}
+            _ => {
+                self.popups.remove(idx);
+            }
+        }
+    }
+
+    pub fn popup_is_draggable(&self, idx: usize) -> bool {
+        matches!(self.popups[idx].kind, PopKind::Note | PopKind::Meme)
+    }
+
+    pub fn close_popup(&mut self, idx: usize) {
+        if !matches!(self.popups[idx].kind, PopKind::Gift) {
+            self.popups.remove(idx);
+        }
+    }
+
+    /// Fades und Ablaufzeiten, danach naechsten Popup-Timer setzen.
+    pub fn on_popup_timer(&mut self) {
+        let now = unix_now();
+        self.popups.retain(|p| match p.kind {
+            PopKind::Footprint { born, fade } => {
+                let k = 1.0 - (now - born) / fade;
+                if k <= 0.0 {
+                    return false;
+                }
+                p.win.set_alpha((255.0 * k) as u8);
+                true
+            }
+            PopKind::Bubble { until } => now < until,
+            _ => true,
+        });
+        self.schedule_popups();
+    }
+
+    fn schedule_popups(&mut self) {
+        let now = unix_now();
+        let mut ms: Option<u32> = None;
+        for p in &self.popups {
+            let m = match p.kind {
+                PopKind::Footprint { .. } => 250,
+                PopKind::Bubble { until } => (((until - now) * 1000.0).max(10.0)) as u32,
+                _ => continue,
+            };
+            ms = Some(ms.map_or(m, |x: u32| x.min(m)));
+        }
+        match ms {
+            Some(m) => {
+                if m != self.pop_ms {
+                    unsafe { SetTimer(self.main, T_POP, m, None) };
+                    self.pop_ms = m;
+                }
+            }
+            None => {
+                unsafe { KillTimer(self.main, T_POP) };
+                self.pop_ms = 0;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Zeitplan
+
+    /// Wecker, Erinnerungen, Geschenk, Fokus-Ende.
+    pub fn on_sched(&mut self) {
+        let now = unix_now();
+        let fired = timers::due_alarms(&mut self.cfg.alarms, now as i64);
+        for &a in &fired {
+            let label = self.cfg.alarms[a].label.clone();
+            let msg = self.i18n.fmt("alarm.ring", &[("label", &label)]);
+            self.alert(&msg);
+        }
+        if !fired.is_empty() {
+            self.save_config();
+        }
+        for r in timers::due_reminders(&mut self.cfg.reminders, now) {
+            let label = self.cfg.reminders[r].label.clone();
+            let msg = self.i18n.fmt("alarm.reminder", &[("label", &label)]);
+            self.alert(&msg);
+        }
+        if self.focus.tick(now) {
+            let msg = tr(&self.i18n, self.lang, "focus.done").to_string();
+            self.alert(&msg);
+            if !self.pets.is_empty() {
+                self.stat(0, StatKind::FocusDone);
+            }
+        }
+        if self.save.gift_ready(now as i64, &self.cfg.gifts) {
+            self.spawn_gift();
+        }
+        self.reschedule();
+    }
+
+    fn alert(&mut self, msg: &str) {
+        let who = if self.pets.is_empty() { None } else { Some(0) };
+        self.bubble(who, msg, 15.0);
+        if let Some(i) = who
+            && self.cfg.sound.animal_sounds
+        {
+            self.play_sound(i, SoundEvent::Happy);
+        }
+    }
+
+    pub fn reschedule(&mut self) {
+        let now = unix_now();
+        let mut next = f64::MAX;
+        for a in self.cfg.alarms.iter().filter(|a| a.enabled) {
+            next = next.min(a.at_unix as f64);
+        }
+        for r in self.cfg.reminders.iter().filter(|r| r.enabled) {
+            if let Some(t) = r.next_at {
+                next = next.min(t);
+            }
+        }
+        if self.focus.active(now) {
+            next = next.min(now + self.focus.remaining_secs(now));
+        }
+        let gift_shown = self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift));
+        if !gift_shown {
+            self.save.gift_ready(now as i64, &self.cfg.gifts);
+            next = next.min(self.save.next_gift_at as f64);
+        }
+        let ms = ((next - now) * 1000.0).clamp(500.0, 6.0 * 3600.0 * 1000.0) as u32;
+        unsafe { SetTimer(self.main, T_SCHED, ms, None) };
+    }
+
+    // ------------------------------------------------------------------ Maus am Tier
+
+    pub fn pet_mouse(&mut self, i: usize, msg: u32) {
+        let (cx, cy) = desktop::cursor_pos();
+        let p = &mut self.pets[i];
+        match msg {
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+                unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::SetCapture(p.win.hwnd) };
+                let off = (cx - p.pet.body.x as i32, cy - p.pet.body.y as i32);
+                p.drag = Some(Drag { off, start: (cx, cy), moved: false });
+            }
+            WM_MOUSEMOVE => {
+                if let Some(d) = &mut p.drag {
+                    let dist = (cx - d.start.0).abs().max((cy - d.start.1).abs());
+                    if !d.moved && dist > 4 {
+                        d.moved = true;
+                        p.mouse.push_back(MouseEvent::GrabStart);
+                        self.wake();
+                    }
+                    return;
+                }
+                // Streicheln: Hin- und Herbewegen ueber der Figur
+                let now = Instant::now();
+                let st = &mut p.stroke;
+                if st.since.is_none_or(|t| now.duration_since(t).as_secs_f32() > 1.5) {
+                    st.since = Some(now);
+                    st.acc = 0.0;
+                }
+                if let Some((lx, ly)) = st.last {
+                    st.acc += ((cx - lx).abs() + (cy - ly).abs()) as f32;
+                }
+                st.last = Some((cx, cy));
+                if st.acc > 60.0 * p.scale as f32 {
+                    st.acc = 0.0;
+                    st.since = None;
+                    p.mouse.push_back(MouseEvent::Stroke);
+                    self.wake();
+                }
+            }
+            WM_LBUTTONUP => {
+                unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture() };
+                if let Some(d) = p.drag.take() {
+                    if d.moved {
+                        p.mouse.push_back(MouseEvent::GrabMove { x: (cx - d.off.0) as f32, y: (cy - d.off.1) as f32 });
+                        p.mouse.push_back(MouseEvent::GrabEnd);
+                    } else {
+                        p.mouse.push_back(MouseEvent::Click);
+                    }
+                    self.wake();
+                }
+            }
+            WM_CAPTURECHANGED => {
+                if let Some(d) = p.drag.take()
+                    && d.moved
+                {
+                    p.mouse.push_back(MouseEvent::GrabEnd);
+                    self.wake();
+                }
+            }
+            WM_RBUTTONUP
+                if self.cfg.mouse.context_menu => {
+                    p.mouse.push_back(MouseEvent::RightClick { x: cx as f32, y: cy as f32 });
+                    self.wake();
+                }
+            _ => {}
+        }
+    }
+
+    // ------------------------------------------------------------------ Menues
+
+    fn t(&self, key: &'static str) -> String {
+        tr(&self.i18n, self.lang, key).to_string()
+    }
+
+    fn add(&mut self, menu: HMENU, cmd: Cmd, label: &str, flags: u32) {
+        self.menu_cmds.push(cmd);
+        let id = 1000 + self.menu_cmds.len() - 1;
+        unsafe { AppendMenuW(menu, MF_STRING | flags, id, wide(label).as_ptr()) };
+    }
+
+    fn sub(menu: HMENU, sub: HMENU, label: &str) {
+        unsafe { AppendMenuW(menu, MF_POPUP, sub as usize, wide(label).as_ptr()) };
+    }
+
+    fn sep(menu: HMENU) {
+        unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null()) };
+    }
+
+    fn name_of(&self, kind: &str, id: &str, key: &str) -> String {
+        let k = if key.is_empty() { format!("{kind}.{id}") } else { key.to_string() };
+        tr(&self.i18n, self.lang, &k).to_string()
+    }
+
+    fn common_items(&mut self, m: HMENU) {
+        let now = unix_now();
+        if self.focus.active(now) {
+            let l = format!("{} ({})", self.t("menu.focus_stop"), mmss(self.focus.remaining_secs(now)));
+            self.add(m, Cmd::FocusStop, &l, 0);
+        } else {
+            let l = self.t("menu.focus_start");
+            self.add(m, Cmd::FocusStart, &l, 0);
+        }
+        let l = if self.cfg.sound.muted { self.t("menu.unmute") } else { self.t("menu.mute") };
+        self.add(m, Cmd::ToggleMute, &l, 0);
+    }
+
+    /// Baut das Menue (im Borrow), Anzeige passiert ausserhalb (modale Schleife).
+    pub fn build_menu(&mut self, req: &MenuReq) -> HMENU {
+        self.menu_cmds.clear();
+        let m = unsafe { CreatePopupMenu() };
+        match *req {
+            MenuReq::Pet(id, ..) => {
+                let Some(i) = self.pet_index(id) else { return m };
+                if self.cfg.mouse.pet {
+                    let l = self.t("menu.pet");
+                    self.add(m, Cmd::Stroke(id), &l, 0);
+                }
+                if self.cfg.mouse.feed {
+                    let food = unsafe { CreatePopupMenu() };
+                    let foods: Vec<_> = self
+                        .catalog
+                        .items
+                        .iter()
+                        .filter(|it| it.kind == companion_core::ItemKind::Food && self.save.owns(&it.id))
+                        .map(|it| (it.id.clone(), it.name_key.clone()))
+                        .collect();
+                    if foods.is_empty() {
+                        let l = self.t("menu.no_food");
+                        unsafe { AppendMenuW(food, MF_STRING | MF_GRAYED, 0, wide(&l).as_ptr()) };
+                    }
+                    for (fid, key) in foods {
+                        let l = format!("{} ({})", self.name_of("item", &fid, &key), self.save.owned.get(&fid).copied().unwrap_or(0));
+                        self.add(food, Cmd::Feed(id, fid), &l, 0);
+                    }
+                    Self::sub(m, food, &self.t("menu.feed"));
+                }
+                let acc = unsafe { CreatePopupMenu() };
+                let worn = self.cfg.pets.get(i).map(|p| p.accessories.clone()).unwrap_or_default();
+                let owned: Vec<_> = self
+                    .catalog
+                    .items
+                    .iter()
+                    .filter(|it| it.kind == companion_core::ItemKind::Accessory && self.save.owns(&it.id))
+                    .map(|it| (it.id.clone(), it.name_key.clone()))
+                    .collect();
+                if owned.is_empty() {
+                    let l = self.t("menu.none");
+                    unsafe { AppendMenuW(acc, MF_STRING | MF_GRAYED, 0, wide(&l).as_ptr()) };
+                }
+                for (aid, key) in owned {
+                    let l = self.name_of("item", &aid, &key);
+                    let flags = if worn.contains(&aid) { MF_CHECKED } else { 0 };
+                    self.add(acc, Cmd::ToggleAcc(id, aid), &l, flags);
+                }
+                Self::sub(m, acc, &self.t("menu.accessories"));
+                if self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift)) {
+                    let l = self.t("gift.open");
+                    self.add(m, Cmd::OpenGift, &l, 0);
+                }
+                Self::sep(m);
+                self.common_items(m);
+                Self::sep(m);
+                let l = self.t("menu.this_pet");
+                self.add(m, Cmd::RemovePet(id), &l, 0);
+                let l = self.t("menu.settings");
+                self.add(m, Cmd::Settings, &l, 0);
+            }
+            MenuReq::Tray => {
+                let addm = unsafe { CreatePopupMenu() };
+                let animals: Vec<_> = self.catalog.animals.iter().map(|a| (a.id.clone(), a.name_key.clone())).collect();
+                for (aid, key) in animals {
+                    let l = self.name_of("animal", &aid, &key);
+                    self.add(addm, Cmd::AddPet(aid), &l, 0);
+                }
+                Self::sub(m, addm, &self.t("menu.add_pet"));
+                let rem = unsafe { CreatePopupMenu() };
+                let pets: Vec<_> = self.pets.iter().map(|p| (p.pet.id, p.animal.clone())).collect();
+                for (n, (pid, aid)) in pets.into_iter().enumerate() {
+                    let custom = self.cfg.pets.get(n).map(|c| c.name.clone()).unwrap_or_default();
+                    let key = self.catalog.animal(&aid).map(|a| a.name_key.clone()).unwrap_or_default();
+                    let l = if custom.is_empty() { format!("{} {}", self.name_of("animal", &aid, &key), n + 1) } else { custom };
+                    self.add(rem, Cmd::RemovePet(pid), &l, 0);
+                }
+                Self::sub(m, rem, &self.t("menu.remove_pet"));
+                Self::sep(m);
+                let l = if self.paused { self.t("menu.resume") } else { self.t("menu.pause") };
+                self.add(m, Cmd::TogglePause, &l, 0);
+                self.common_items(m);
+                if self.popups.iter().any(|p| matches!(p.kind, PopKind::Gift)) {
+                    let l = self.t("gift.open");
+                    self.add(m, Cmd::OpenGift, &l, 0);
+                }
+                Self::sep(m);
+                let l = self.t("menu.settings");
+                self.add(m, Cmd::Settings, &l, 0);
+            }
+        }
+        let l = self.t("menu.quit");
+        self.add(m, Cmd::Quit, &l, 0);
+        m
+    }
+
+    /// Fuehrt einen Menuebefehl aus. `false` = Beenden.
+    pub fn run_cmd(&mut self, id: usize) -> bool {
+        let Some(cmd) = id.checked_sub(1000).and_then(|i| self.menu_cmds.get(i)).cloned() else { return true };
+        match cmd {
+            Cmd::Stroke(pid) => {
+                if let Some(i) = self.pet_index(pid) {
+                    self.pets[i].mouse.push_back(MouseEvent::Stroke);
+                }
+            }
+            Cmd::Feed(pid, food) => {
+                if let Some(i) = self.pet_index(pid)
+                    && self.save.consume(&food)
+                {
+                    self.pets[i].mouse.push_back(MouseEvent::Feed);
+                    self.save_later();
+                }
+            }
+            Cmd::ToggleAcc(pid, item) => {
+                if let (Some(i), Some(slot)) = (self.pet_index(pid), self.catalog.item(&item).and_then(|it| it.slot))
+                    && let Some(pc) = self.cfg.pets.get_mut(i)
+                {
+                    let had = pc.accessories.contains(&item);
+                    let cat = &self.catalog;
+                    pc.accessories.retain(|a| cat.item(a).and_then(|it| it.slot) != Some(slot));
+                    if !had {
+                        pc.accessories.push(item);
+                    }
+                    self.save_config();
+                    self.reconcile_pets();
+                }
+            }
+            Cmd::OpenGift => self.open_gift(),
+            Cmd::FocusStart => {
+                let mins = self.cfg.focus.default_minutes as f32;
+                self.focus.start(unix_now(), mins);
+                let msg = self.i18n.fmt("focus.active", &[("time", &mmss(mins as f64 * 60.0))]);
+                let who = if self.pets.is_empty() { None } else { Some(0) };
+                self.bubble(who, &msg, 4.0);
+                self.reschedule();
+            }
+            Cmd::FocusStop => {
+                self.focus.stop();
+                self.reschedule();
+            }
+            Cmd::ToggleMute => {
+                self.cfg.sound.muted = !self.cfg.sound.muted;
+                self.cfgs.clear();
+                if self.cfg.sound.muted {
+                    self.sound.stop();
+                }
+                self.save_config();
+            }
+            Cmd::TogglePause => {
+                self.paused = !self.paused;
+                self.last_update = Instant::now();
+                self.wake();
+            }
+            Cmd::AddPet(animal) => {
+                self.cfg.pets.push(companion_core::config::PetConfig { animal, ..Default::default() });
+                self.save_config();
+                self.reconcile_pets();
+            }
+            Cmd::RemovePet(pid) => {
+                if let Some(i) = self.pet_index(pid) {
+                    self.pets.remove(i);
+                    if i < self.cfg.pets.len() {
+                        self.cfg.pets.remove(i);
+                    }
+                    self.save_config();
+                    self.update_tray_icon();
+                }
+            }
+            Cmd::Settings => self.open_settings(),
+            Cmd::Quit => return false,
+        }
+        self.wake();
+        true
+    }
+
+    pub fn open_settings(&mut self) {
+        if let Some(c) = &mut self.settings
+            && matches!(c.try_wait(), Ok(None))
+        {
+            return;
+        }
+        let exe = std::env::current_exe().ok().map(|p| p.with_file_name("companions-settings.exe"));
+        self.settings = exe.and_then(|p| Command::new(p).spawn().ok());
+        if let Some(c) = &self.settings {
+            unsafe { AllowSetForegroundWindow(c.id()) };
+        }
+    }
+
+    // ------------------------------------------------------------------ Tray
+
+    pub fn add_tray(&mut self) {
+        unsafe { Shell_NotifyIconW(NIM_ADD, &self.tray) };
+    }
+
+    fn update_tray_icon(&mut self) {
+        let animal = self.pets.first().map(|p| p.animal.clone()).or_else(|| self.cfg.pets.first().map(|p| p.animal.clone()));
+        let (sheet, _) = self.sheet_for(animal.as_deref().unwrap_or("duck"));
+        let icon = crate::icon::from_sheet(&sheet);
+        if icon.is_null() {
+            return;
+        }
+        let old = self.tray.hIcon;
+        self.tray.hIcon = icon;
+        unsafe {
+            Shell_NotifyIconW(NIM_MODIFY, &self.tray);
+            if !old.is_null() {
+                DestroyIcon(old);
+            }
+        }
+    }
+
+    pub fn shutdown(&mut self) {
+        self.save_now();
+        self.sound.stop();
+        unsafe {
+            Shell_NotifyIconW(NIM_DELETE, &self.tray);
+        }
+        self.popups.clear();
+        self.pets.clear();
+    }
+}
+
+fn toml_load_save(path: &std::path::Path) -> SaveState {
+    SaveState::load(path).unwrap_or_default()
+}
