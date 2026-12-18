@@ -281,7 +281,7 @@ menu_restart = "Restart with update {version}"
 
 [ui.update]
 title = "Updates"
-check = "Check for updates (at start and every 24 h)"
+check = "Check for updates (at start and every 24 h)"
 auto_install = "Download updates automatically and install them on quit"
 check_now = "Check now"
 checking = "Checking ..."

@@ -17,6 +17,8 @@ pub const WIN_H: f32 = 640.0;
 /// Content width on the right: window - frame - navigation - gaps
 const MAIN_W: f32 = WIN_W - 8.0 - 204.0 - 18.0 - 24.0;
 const HALF_W: f32 = (MAIN_W - 20.0) / 2.0;
+/// Wardrobe tile width: five per row, wide enough that long German names (e.g. "Heiligenschein") stay on one line.
+const TILE_W: f32 = 114.0;
 
 // Colors of the retro 8-bit style
 const BG: u32 = 0x1d2142;
@@ -753,7 +755,7 @@ impl SettingsView {
                 let pic = self.item_image(&id, &iname, 48.0);
                 let mut slot_el = div()
                     .id(("inv", n))
-                    .w(px(94.))
+                    .w(px(TILE_W))
                     .min_h(px(100.))
                     .relative()
                     .flex()
@@ -798,7 +800,7 @@ impl SettingsView {
                         })
                         .role(Role::Button)
                         .aria_toggled(if worn { Toggled::True } else { Toggled::False })
-                        .w(px(94.))
+                        .w(px(TILE_W))
                         .min_h(px(100.))
                         .relative()
                         .flex()

@@ -281,7 +281,7 @@ menu_restart = "Neu starten mit Update {version}"
 
 [ui.update]
 title = "Updates"
-check = "Nach Updates suchen (beim Start und alle 24 h)"
+check = "Nach Updates suchen (beim Start und alle 24 h)"
 auto_install = "Updates automatisch laden und beim Beenden installieren"
 check_now = "Jetzt prüfen"
 checking = "Suche läuft ..."
