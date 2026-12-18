@@ -1692,21 +1692,22 @@ impl App {
         unsafe { Shell_NotifyIconW(NIM_ADD, &self.tray) };
     }
 
+    /// Tray-Icon = App-Icon (Ressource 1, Groesse passend zur DPI des Systems).
     fn update_tray_icon(&mut self) {
-        let animal = self.pets.first().map(|p| p.animal.clone()).or_else(|| self.cfg.pets.first().map(|p| p.animal.clone()));
-        let (sheet, _) = self.sheet_for(animal.as_deref().unwrap_or("duck"));
-        let icon = crate::icon::from_sheet(&sheet);
+        if !self.tray.hIcon.is_null() {
+            return;
+        }
+        let icon = unsafe {
+            let hinst = windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null());
+            let cx = GetSystemMetrics(SM_CXSMICON);
+            let cy = GetSystemMetrics(SM_CYSMICON);
+            LoadImageW(hinst, std::ptr::without_provenance::<u16>(1), IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR) as HICON
+        };
         if icon.is_null() {
             return;
         }
-        let old = self.tray.hIcon;
         self.tray.hIcon = icon;
-        unsafe {
-            Shell_NotifyIconW(NIM_MODIFY, &self.tray);
-            if !old.is_null() {
-                DestroyIcon(old);
-            }
-        }
+        unsafe { Shell_NotifyIconW(NIM_MODIFY, &self.tray) };
     }
 
     pub fn shutdown(&mut self) {

@@ -49,4 +49,9 @@ fn main() {
     }
     src.push_str("];\n");
     fs::write(PathBuf::from(env::var("OUT_DIR").unwrap()).join("embedded.rs"), src).unwrap();
+
+    // App-Icon als Ressource 1 (Explorer, Tray per LoadImageW)
+    let rc = root.join("icon/app.rc");
+    println!("cargo:rerun-if-changed={}", rc.display());
+    embed_resource::compile(&rc, embed_resource::NONE).manifest_optional().unwrap();
 }

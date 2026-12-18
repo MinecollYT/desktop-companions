@@ -3339,6 +3339,7 @@ version = "0.1.0"
 dependencies = [
  "companion-core",
  "desktop",
+ "embed-resource",
  "png",
  "windows-sys 0.101.0",
 ]
@@ -4092,6 +4093,7 @@ name = "settings"
 version = "0.1.0"
 dependencies = [
  "companion-core",
+ "embed-resource",
  "gpui",
  "gpui_platform",
  "image",

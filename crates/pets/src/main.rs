@@ -10,7 +10,6 @@ mod app;
 mod assets;
 mod fx;
 mod gfx;
-mod icon;
 mod layered;
 mod sound;
 mod text;
