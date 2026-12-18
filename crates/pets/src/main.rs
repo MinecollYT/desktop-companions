@@ -90,6 +90,21 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             _ => return def(),
         }
     }
+    // Deko/Spielzeug
+    if let Some(Some(i)) = with_app(|a| a.deco_by_hwnd(hwnd)) {
+        match msg {
+            WM_LBUTTONDOWN | WM_MOUSEMOVE | WM_LBUTTONUP | WM_CAPTURECHANGED => {
+                with_app(|a| a.deco_mouse(i, msg));
+                return 0;
+            }
+            WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
+            WM_SETCURSOR => {
+                unsafe { SetCursor(LoadCursorW(null_mut(), IDC_SIZEALL)) };
+                return 1;
+            }
+            _ => return def(),
+        }
+    }
     // Popups (Sprechblase, Notiz, Meme, Geschenk)
     if let Some(Some(i)) = with_app(|a| a.popup_by_hwnd(hwnd)) {
         match msg {

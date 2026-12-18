@@ -3,7 +3,7 @@
 //! Zeitplanung (alles Timer am unsichtbaren Hauptfenster):
 //! - T_TICK: 33 ms, solange sich etwas bewegt; sonst seltener (naechster Animationsframe,
 //!   hoechstens alle 500 ms fuer Eingabe-/Esc-Erkennung).
-//! - T_POP: Fussspuren-Fade (4 Hz, nur solange welche da sind) und Sprechblasen-Ende.
+//! - T_POP: Fussspuren-Fade (2 Hz, nur solange welche da sind) und Sprechblasen-Ende.
 //! - T_SCHED: One-Shot bis zum naechsten Wecker/Erinnerung/Geschenk/Fokus-Ende.
 //! - T_SAVE: Spielstand verzoegert speichern. T_RELOAD: Config nach Datei-Event neu laden.
 
@@ -14,9 +14,9 @@ use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use companion_core::behavior::State;
-use companion_core::mods::{AnimDef, Slot};
+use companion_core::mods::{AnimDef, Slot, View};
 use companion_core::{
-    Action, AnimalDef, Catalog, Config, Contact, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
+    Action, AnimalDef, Catalog, Config, Contact, FootMode, ItemKind, Owner, SegKind, FocusTimer, I18n, Input, Lang, MouseEvent, Nearby, Pet, Rng, SaveState,
     Segment, SoundEvent, StatKind, paths, timers,
 };
 use desktop::{EscHold, Fullscreen, InputWatcher, Monitor, SurfaceWatcher, WindowId};
@@ -59,13 +59,30 @@ struct Stroke {
     since: Option<Instant>,
 }
 
+/// Accessoire mit Bild je Ansicht (Front, Seite, Ruecken). `None` = in der Ansicht unsichtbar.
+/// Bild, Pivot, hinter dem Tier.
+type ViewImg = Option<(Rc<Image>, [i32; 2], bool)>;
+
+struct ItemLayer {
+    slot: Slot,
+    views: [ViewImg; 3],
+}
+
+fn view_index(v: View) -> usize {
+    match v {
+        View::Front => 0,
+        View::Side => 1,
+        View::Back => 2,
+    }
+}
+
 type DrawKey = (u32, u32, bool, bool, u32, u32);
 
 pub struct PetRt {
     pub pet: Pet,
     pub animal: String,
     sheet: Rc<Sheet>,
-    layers: Vec<(Rc<Image>, [i32; 2], Slot)>,
+    layers: Vec<ItemLayer>,
     layers_ver: u32,
     pub win: Layered,
     canvas: Image,
@@ -76,6 +93,22 @@ pub struct PetRt {
     stroke: Stroke,
     hidden: bool,
     move_acc: f32,
+    last_tile: Option<(i32, i32)>,
+}
+
+/// Deko/Spielzeug auf dem Desktop (aus SaveState.decor), per Ziehen platzierbar.
+struct Deco {
+    item: String,
+    toy: bool,
+    img: Rc<Image>,
+    win: Layered,
+    /// Fusspunkt (unten Mitte).
+    x: f32,
+    y: f32,
+    scale: u32,
+    drag: Option<(i32, i32)>,
+    /// Ein Tier spielt gerade damit.
+    played: bool,
 }
 
 enum PopKind {
@@ -143,11 +176,11 @@ pub struct App {
     paused: bool,
     focus: FocusTimer,
     popups: Vec<Popup>,
+    decos: Vec<Deco>,
     sound: Player,
     actions: Vec<Action>,
     pending: Vec<(u32, Action)>,
     nearby: Vec<Nearby>,
-    footprint: Option<Image>,
     tray: NOTIFYICONDATAW,
     pub taskbar_created: u32,
     settings: Option<Child>,
@@ -235,11 +268,11 @@ impl App {
             paused: false,
             focus: FocusTimer::default(),
             popups: Vec::new(),
+            decos: Vec::new(),
             sound: Player::default(),
             actions: Vec::with_capacity(16),
             pending: Vec::with_capacity(16),
             nearby: Vec::with_capacity(8),
-            footprint: None,
             tray,
             taskbar_created: unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) },
             settings: None,
@@ -380,15 +413,25 @@ impl App {
         (s, id)
     }
 
-    fn layers_for(&mut self, accessories: &[String]) -> Vec<(Rc<Image>, [i32; 2], Slot)> {
+    fn image(&mut self, base: Option<&std::path::Path>, path: &str) -> Option<Rc<Image>> {
+        let key = format!("{}|{path}", base.map_or(String::new(), |b| b.display().to_string()));
+        self.items.entry(key).or_insert_with(|| assets::load(base, path).and_then(|b| Image::from_png(&b)).map(Rc::new)).clone()
+    }
+
+    fn layers_for(&mut self, accessories: &[String]) -> Vec<ItemLayer> {
         let mut v = Vec::new();
         for id in accessories {
-            let Some(it) = self.catalog.item(id) else { continue };
+            let Some(it) = self.catalog.item(id).cloned() else { continue };
             let Some(slot) = it.slot else { continue };
-            let img = self.items.entry(id.clone()).or_insert_with(|| assets::item_image(it).map(Rc::new)).clone();
-            if let Some(img) = img {
-                v.push((img, [it.pivot[0] as i32, it.pivot[1] as i32], slot));
+            let mut views: [ViewImg; 3] = [None, None, None];
+            for view in [View::Front, View::Side, View::Back] {
+                if let Some((path, pivot, behind)) = it.view_sprite(view)
+                    && let Some(img) = self.image(it.base_dir.as_deref(), path)
+                {
+                    views[view_index(view)] = Some((img, [pivot[0] as i32, pivot[1] as i32], behind));
+                }
             }
+            v.push(ItemLayer { slot, views });
         }
         v
     }
@@ -408,9 +451,11 @@ impl App {
             let (sheet, id) = self.sheet_for(&pc.animal);
             let layers = self.layers_for(&pc.accessories);
             let speed = self.catalog.animal(&id).map_or(1.0, |a| a.speed);
+            let spacing = self.catalog.animal(&id).map_or(10.0, |a| a.footprint.spacing);
             if let Some(p) = self.pets.get_mut(i)
                 && p.animal == id
             {
+                p.pet.foot_spacing = spacing;
                 p.sheet = sheet;
                 p.layers = layers;
                 p.layers_ver += 1;
@@ -420,6 +465,7 @@ impl App {
             }
             let (x, y) = self.spawn_pos(i, want.len());
             let mut pet = Pet::new(self.next_id, x, y, speed);
+            pet.foot_spacing = spacing;
             pet.facing = if self.rng.chance(0.5) { 1 } else { -1 };
             self.next_id += 1;
             let cs = gfx::canvas_size(sheet.fs);
@@ -438,6 +484,7 @@ impl App {
                 stroke: Stroke::default(),
                 hidden: false,
                 move_acc: 0.0,
+                last_tile: None,
             };
             if i < self.pets.len() {
                 self.pets[i] = rt;
@@ -445,7 +492,157 @@ impl App {
                 self.pets.push(rt);
             }
         }
+        self.sync_decor();
         self.wake();
+    }
+
+    // ------------------------------------------------------------------ Deko/Spielzeug
+
+    /// Besessenes Spielzeug/Deko auf den Desktop bringen (neu: auf den Boden des Hauptmonitors),
+    /// Fenster an `save.decor` angleichen.
+    fn sync_decor(&mut self) {
+        let mut changed = false;
+        let owned: Vec<String> = self
+            .catalog
+            .items
+            .iter()
+            .filter(|it| matches!(it.kind, ItemKind::Toy | ItemKind::Decor) && self.save.owns(&it.id))
+            .map(|it| it.id.clone())
+            .collect();
+        let before = self.save.decor.len();
+        self.save.decor.retain(|d| owned.contains(&d.item));
+        changed |= before != self.save.decor.len();
+        for id in &owned {
+            if !self.save.decor.iter().any(|d| &d.item == id) {
+                let m = self.monitors.iter().find(|m| m.primary).or(self.monitors.first());
+                let w = m.map_or(desktop::Rect::new(0, 0, 1920, 1040), |m| m.work);
+                let x = w.left as f32 + self.rng.range_f32(0.15, 0.85) * w.width() as f32;
+                self.save.decor.push(companion_core::collect::PlacedDecor { item: id.clone(), x, y: w.bottom as f32 });
+                changed = true;
+            }
+        }
+        if changed {
+            self.save_later();
+        }
+        // Fenster neu aufbauen, wenn sich die Liste geaendert hat
+        let same = self.decos.len() == self.save.decor.len()
+            && self.decos.iter().zip(&self.save.decor).all(|(a, b)| a.item == b.item && a.x == b.x && a.y == b.y);
+        if same {
+            return;
+        }
+        self.decos.clear();
+        let list = self.save.decor.clone();
+        for d in list {
+            let Some(it) = self.catalog.item(&d.item).cloned() else { continue };
+            let Some(img) = self.image(it.base_dir.as_deref(), &it.sprite) else { continue };
+            let win = Layered::new(&self.class, 1, 1, false);
+            let mut deco = Deco { item: d.item, toy: it.kind == ItemKind::Toy, img, win, x: d.x, y: d.y, scale: 0, drag: None, played: false };
+            self.draw_deco(&mut deco, 0);
+            self.decos.push(deco);
+        }
+    }
+
+    fn draw_deco(&self, d: &mut Deco, lift: i32) {
+        let s = world::monitor_at(&self.monitors, d.x as i32, d.y as i32 - 1).map_or(eff_scale(&self.cfg, 96), |m| eff_scale(&self.cfg, m.dpi));
+        let (w, h) = (d.img.w as i32 * s as i32, d.img.h as i32 * s as i32);
+        let empty = d.img.empty_rows_bottom(0, 0, d.img.w, d.img.h) as i32 * s as i32;
+        let (x, y) = (d.x.round() as i32 - w / 2, d.y.round() as i32 - h + empty - lift);
+        if s != d.scale {
+            d.scale = s;
+            d.win.resize(w, h);
+            gfx::scale_into(&d.img, s, d.win.buf());
+            d.win.present(x, y, 255);
+        } else {
+            d.win.move_to(x, y);
+        }
+    }
+
+    pub fn deco_by_hwnd(&self, h: HWND) -> Option<usize> {
+        self.decos.iter().position(|d| d.win.hwnd == h)
+    }
+
+    /// Ziehen zum Platzieren. Spielzeug wegnehmen, mit dem ein Tier spielt = beleidigt.
+    pub fn deco_mouse(&mut self, i: usize, msg: u32) {
+        let (cx, cy) = desktop::cursor_pos();
+        match msg {
+            WM_LBUTTONDOWN => {
+                let d = &mut self.decos[i];
+                unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::SetCapture(d.win.hwnd) };
+                d.drag = Some((cx - d.x as i32, cy - d.y as i32));
+                if d.toy {
+                    let r = 60.0 * d.scale.max(1) as f32;
+                    let (dx, dy) = (d.x, d.y);
+                    for p in &mut self.pets {
+                        if p.pet.state == State::Play && (p.pet.body.x - dx).abs() < r && (p.pet.body.y - dy).abs() < r {
+                            p.mouse.push_back(MouseEvent::ToyTaken);
+                        }
+                    }
+                    self.wake();
+                }
+            }
+            WM_MOUSEMOVE => {
+                if let Some(off) = self.decos[i].drag {
+                    let mut deco = self.decos.remove(i);
+                    deco.x = (cx - off.0) as f32;
+                    deco.y = (cy - off.1) as f32;
+                    self.draw_deco(&mut deco, 0);
+                    self.decos.insert(i, deco);
+                }
+            }
+            WM_LBUTTONUP | WM_CAPTURECHANGED => {
+                if self.decos[i].drag.take().is_none() {
+                    return;
+                }
+                if msg == WM_LBUTTONUP {
+                    unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture() };
+                }
+                // auf den naechsten Boden darunter fallen lassen
+                let (x, y) = (self.decos[i].x, self.decos[i].y);
+                let floor = self
+                    .segs
+                    .iter()
+                    .filter(|s| s.kind == SegKind::Floor && s.y >= y - 2.0 && x >= s.x && x <= s.x + s.len)
+                    .filter(|s| self.cfg.movement.windows_and_taskbar || s.owner == Owner::Screen)
+                    .map(|s| s.y)
+                    .fold(f32::MAX, f32::min);
+                let fy = if floor < f32::MAX { floor } else { self.work_at(x as i32, y as i32).bottom as f32 };
+                let mut deco = self.decos.remove(i);
+                deco.y = fy;
+                self.draw_deco(&mut deco, 0);
+                if let Some(pd) = self.save.decor.iter_mut().find(|p| p.item == deco.item) {
+                    pd.x = deco.x;
+                    pd.y = deco.y;
+                }
+                self.decos.insert(i, deco);
+                self.save_later();
+            }
+            _ => {}
+        }
+    }
+
+    /// Spielzeug wackelt, wenn ein Tier daneben spielt; das Tier schaut hin.
+    fn animate_toys(&mut self) {
+        let t = self.last_update.elapsed().as_secs_f32() + unix_now().fract() as f32;
+        for k in 0..self.decos.len() {
+            if !self.decos[k].toy || self.decos[k].drag.is_some() {
+                continue;
+            }
+            let (dx, dy, s) = (self.decos[k].x, self.decos[k].y, self.decos[k].scale.max(1) as f32);
+            let mut playing = false;
+            for p in &mut self.pets {
+                if p.pet.state == State::Play && (p.pet.body.x - dx).abs() < 60.0 * s && (p.pet.body.y - dy).abs() < 20.0 * s {
+                    playing = true;
+                    p.pet.facing = if dx >= p.pet.body.x { 1 } else { -1 };
+                }
+            }
+            if playing || self.decos[k].played {
+                self.decos[k].played = playing;
+                let lift = if playing { ((t * 9.0).sin().abs() * 4.0 * s) as i32 } else { 0 };
+                let mut deco = self.decos.remove(k);
+                self.draw_deco(&mut deco, lift);
+                self.decos.insert(k, deco);
+            }
+        }
     }
 
     fn pet_index(&self, id: u32) -> Option<usize> {
@@ -475,16 +672,28 @@ impl App {
         let anim = p.pet.anim.as_str();
         let (row, ad) = anim_frames(def, &sheet, anim);
         let col = ad.frame_at(p.pet.anim_time);
-        let mirror = p.pet.facing < 0;
+        let wall = match p.pet.body.contact {
+            Contact::Wall { side, .. } => Some(side),
+            _ => None,
+        };
+        // An der Wand: Bauch zur Wand (Seitenansicht ist nach rechts gezeichnet)
+        let mirror = wall.map_or(p.pet.facing < 0, |side| side < 0);
         let flip = matches!(p.pet.body.contact, Contact::Ceiling { .. });
         let fs = sheet.fs as i32;
         let pad = gfx::pad(sheet.fs) as i32;
-        let cw = gfx::canvas_size(sheet.fs) as i32 * s as i32;
+        let cwc = gfx::canvas_size(sheet.fs) as i32;
+        let cw = cwc * s as i32;
         let si = s as i32;
-        let mut x = p.pet.body.x.round() as i32 - cw / 2;
-        if let Contact::Wall { side, .. } = p.pet.body.contact {
-            x -= side as i32 * fs * 3 / 8 * si;
-        }
+        let bx = p.pet.body.x.round() as i32;
+        let x = match wall {
+            Some(side) => {
+                // vorderste belegte Spalte buendig an die Wandkante
+                let (_, r) = sheet.content_x(row, 0);
+                let front = pad + r as i32 + 1;
+                if side > 0 { bx - front * si } else { bx - (cwc - front) * si }
+            }
+            None => bx - cw / 2,
+        };
         let foot = sheet.foot as i32;
         let y = p.pet.body.y.round() as i32 - if flip { (pad + foot) * si } else { (pad + fs - foot) * si };
         let key = (row, col, mirror, flip, s, p.layers_ver);
@@ -492,11 +701,13 @@ impl App {
             p.win.move_to(x, y);
             return;
         }
+        let vi = view_index(def.view(anim));
         let layers: Vec<Layer> = p
             .layers
             .iter()
-            .filter_map(|(img, pivot, slot)| {
-                def.anchor(anim, col, *slot).map(|a| Layer { img, pivot: *pivot, anchor: [a[0] as i32, a[1] as i32] })
+            .filter_map(|l| {
+                let (img, pivot, behind) = l.views[vi].as_ref()?;
+                def.anchor(anim, col, l.slot).map(|a| Layer { img, pivot: *pivot, anchor: [a[0] as i32, a[1] as i32], behind: *behind })
             })
             .collect();
         gfx::compose(&sheet, row, col, &layers, mirror, flip, &mut p.canvas);
@@ -606,6 +817,7 @@ impl App {
         }
         self.pending = pending;
         self.pending.clear();
+        self.animate_toys();
         let next = self.next_interval();
         self.set_tick(next);
         true
@@ -721,32 +933,38 @@ impl App {
     }
 
     fn spawn_footprint(&mut self, i: usize, x: f32, y: f32, facing: i8) {
-        let s = self.pets[i].scale as i32;
-        let img = self.footprint.get_or_insert_with(|| {
-            assets::load(None, "items/footprint.png").and_then(|b| Image::from_png(&b)).unwrap_or_else(|| {
-                // Ersatz: 4x3-Abdruck
-                let mut i = Image::new(4, 3);
-                for (n, px) in i.px.iter_mut().enumerate() {
-                    if ![0, 3, 8, 11].contains(&n) {
-                        *px = gfx::premul(60, 50, 45, 150);
-                    }
-                }
-                i
-            })
-        });
+        let s = self.pets[i].scale.max(1) as i32;
+        let Some(def) = self.catalog.animal(&self.pets[i].animal) else { return };
+        let fp = def.footprint.clone();
+        let base = def.base_dir.clone();
+        let img = self.image(base.as_deref(), &fp.sprite).or_else(|| self.image(None, "items/footprint.png"));
+        let Some(img) = img else { return };
         let (iw, ih) = (img.w as i32, img.h as i32);
         let empty = img.empty_rows_bottom(0, 0, img.w, img.h) as i32;
         let (w, h) = (iw * s, ih * s);
+        // Unterkante auf dem Boden, x-Mitte auf der Tierposition. Spur (Schleim): Kacheln auf
+        // ein Raster im Abstand `spacing` legen, damit sie lueckenlos aneinanderstossen.
+        let mut left = x.round() as i32 - w / 2;
+        if fp.mode == FootMode::Trail {
+            let step = ((fp.spacing * s as f32).round() as i32).max(1);
+            left = (x.round() as i32).div_euclid(step) * step - w / 2;
+            let tile = (left, y.round() as i32);
+            if self.pets[i].last_tile == Some(tile) {
+                return;
+            }
+            self.pets[i].last_tile = Some(tile);
+        }
         let mut win = Layered::new(&self.class, w, h, true);
-        let mut src = img.clone();
         if facing < 0 {
+            let mut src = (*img).clone();
             for row in src.px.chunks_exact_mut(iw as usize) {
                 row.reverse();
             }
+            gfx::scale_into(&src, s as u32, win.buf());
+        } else {
+            gfx::scale_into(&img, s as u32, win.buf());
         }
-        gfx::scale_into(&src, s as u32, win.buf());
-        let off = if facing > 0 { -w } else { 0 };
-        win.present(x as i32 + off, y as i32 - h + empty * s, 255);
+        win.present(left, y.round() as i32 - h + empty * s, 255);
         let fade = self.cfg.chaos.footprint_fade_secs as f64;
         self.popups.push(Popup { win, kind: PopKind::Footprint { born: unix_now(), fade } });
         self.schedule_popups();
@@ -878,6 +1096,7 @@ impl App {
                 self.play_sound(i, SoundEvent::Happy);
                 self.check_achievements(i);
             }
+            self.sync_decor();
             self.save_now();
         }
         self.reschedule();
@@ -931,7 +1150,7 @@ impl App {
         let mut ms: Option<u32> = None;
         for p in &self.popups {
             let m = match p.kind {
-                PopKind::Footprint { .. } => 250,
+                PopKind::Footprint { .. } => 500,
                 PopKind::Bubble { until } => (((until - now) * 1000.0).max(10.0)) as u32,
                 _ => continue,
             };

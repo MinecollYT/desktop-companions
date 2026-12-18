@@ -92,32 +92,88 @@ impl Image {
     }
 }
 
+/// Pixelspeicher eines Sheets: palettiert (1 Byte pro Pixel) bei hoechstens 256 Farben.
+#[derive(Clone, Debug)]
+enum Pix {
+    Pal { idx: Vec<u8>, pal: Vec<u32> },
+    Full(Vec<u32>),
+}
+
 /// Sprite-Sheet: Zeile = Animation, Spalte = Frame, Frames quadratisch (`fs`).
 #[derive(Clone, Debug)]
 pub struct Sheet {
-    pub img: Image,
+    pub w: u32,
+    pub h: u32,
+    pix: Pix,
     pub fs: u32,
     /// Leere Pixelzeilen unter den Fuessen (aus Idle-Frame 0).
     pub foot: u32,
     /// Frames pro Zeile bis zum ersten leeren Feld (0 = Zeile leer).
     used: Vec<u32>,
+    /// Pro Frame (Zeile * cols + Spalte): linke und rechte belegte Spalte im Frame.
+    bbox: Vec<(u8, u8)>,
 }
 
 impl Sheet {
     pub fn new(img: Image, fs: u32) -> Sheet {
         let fs = fs.clamp(1, img.w.min(img.h).max(1));
         let foot = img.empty_rows_bottom(0, 0, fs, fs).min(fs - 1);
-        let mut s = Sheet { img, fs, foot, used: Vec::new() };
+        let mut pal: Vec<u32> = Vec::new();
+        let mut idx = Vec::with_capacity(img.px.len());
+        let mut full = false;
+        for &p in &img.px {
+            let i = match pal.iter().position(|&c| c == p) {
+                Some(i) => i,
+                None => {
+                    pal.push(p);
+                    pal.len() - 1
+                }
+            };
+            if i > 255 {
+                full = true;
+                break;
+            }
+            idx.push(i as u8);
+        }
+        let pix = if full { Pix::Full(img.px) } else { Pix::Pal { idx, pal } };
+        let mut s = Sheet { w: img.w, h: img.h, pix, fs, foot, used: Vec::new(), bbox: Vec::new() };
         s.used = (0..s.rows()).map(|r| (0..s.cols()).take_while(|&c| s.col_has_content(r, c)).count() as u32).collect();
+        for r in 0..s.rows() {
+            for c in 0..s.cols() {
+                let (x0, y0) = (c * fs, r * fs);
+                let has = |x: u32| (y0..y0 + fs).any(|y| s.get(x0 + x, y) >> 24 != 0);
+                let l = (0..fs).find(|&x| has(x)).unwrap_or(0);
+                let rr = (0..fs).rev().find(|&x| has(x)).unwrap_or(fs - 1);
+                s.bbox.push((l as u8, rr as u8));
+            }
+        }
         s
     }
 
+    #[inline]
+    pub fn get(&self, x: u32, y: u32) -> u32 {
+        let i = (y * self.w + x) as usize;
+        match &self.pix {
+            Pix::Pal { idx, pal } => pal[idx[i] as usize],
+            Pix::Full(px) => px[i],
+        }
+    }
+
+    /// Bytes fuer die Pixel (fuer Tests/Messung).
+    #[cfg(test)]
+    pub fn pixel_bytes(&self) -> usize {
+        match &self.pix {
+            Pix::Pal { idx, pal } => idx.len() + pal.len() * 4,
+            Pix::Full(px) => px.len() * 4,
+        }
+    }
+
     pub fn cols(&self) -> u32 {
-        self.img.w / self.fs
+        self.w / self.fs
     }
 
     pub fn rows(&self) -> u32 {
-        self.img.h / self.fs
+        self.h / self.fs
     }
 
     /// Tatsaechlich vorhandene Frames einer Zeile (fehlende Zeile = Fallback auf Zeile 0, 1 Frame).
@@ -128,9 +184,15 @@ impl Sheet {
         }
     }
 
+    /// Linke/rechte belegte Spalte eines Frames (unverspiegelt).
+    pub fn content_x(&self, row: u32, col: u32) -> (u32, u32) {
+        let (l, r) = self.bbox.get((row * self.cols() + col) as usize).copied().unwrap_or((0, (self.fs - 1) as u8));
+        (l as u32, r as u32)
+    }
+
     fn col_has_content(&self, row: u32, col: u32) -> bool {
         let (x0, y0) = (col * self.fs, row * self.fs);
-        (y0..y0 + self.fs).any(|y| (x0..x0 + self.fs).any(|x| self.img.get(x, y) >> 24 != 0))
+        (y0..y0 + self.fs).any(|y| (x0..x0 + self.fs).any(|x| self.get(x, y) >> 24 != 0))
     }
 }
 
@@ -141,6 +203,8 @@ pub struct Layer<'a> {
     pub pivot: [i32; 2],
     /// Anker im Frame (unverspiegelt).
     pub anchor: [i32; 2],
+    /// Hinter dem Tier zeichnen (Aura, Umhang seitlich).
+    pub behind: bool,
 }
 
 /// Rand um den Frame im Canvas (Platz fuer Huete, Auren).
@@ -169,13 +233,7 @@ pub fn compose(sheet: &Sheet, row: u32, col: u32, layers: &[Layer], mirror: bool
             canvas.px[i] = over(canvas.px[i], c);
         }
     };
-    for y in 0..fs {
-        for x in 0..fs {
-            let c = sheet.img.get((sx0 + x) as u32, (sy0 + y) as u32);
-            put(canvas, p + x, p + y, c);
-        }
-    }
-    for l in layers {
+    let draw_layer = |canvas: &mut Image, l: &Layer| {
         let ox = p + l.anchor[0] - l.pivot[0];
         let oy = p + l.anchor[1] - l.pivot[1];
         for y in 0..l.img.h as i32 {
@@ -183,6 +241,18 @@ pub fn compose(sheet: &Sheet, row: u32, col: u32, layers: &[Layer], mirror: bool
                 put(canvas, ox + x, oy + y, l.img.get(x as u32, y as u32));
             }
         }
+    };
+    for l in layers.iter().filter(|l| l.behind) {
+        draw_layer(canvas, l);
+    }
+    for y in 0..fs {
+        for x in 0..fs {
+            let c = sheet.get((sx0 + x) as u32, (sy0 + y) as u32);
+            put(canvas, p + x, p + y, c);
+        }
+    }
+    for l in layers.iter().filter(|l| !l.behind) {
+        draw_layer(canvas, l);
     }
 }
 
@@ -270,7 +340,7 @@ mod tests {
         img.px[0] = 0xFF0000FF; // oben links
         let s = Sheet::new(img, 4);
         let hat = Image { w: 1, h: 1, px: vec![0xFFFF0000] };
-        let layers = [Layer { img: &hat, pivot: [0, 0], anchor: [3, 0] }];
+        let layers = [Layer { img: &hat, pivot: [0, 0], anchor: [3, 0], behind: false }];
         let mut c = Image::new(canvas_size(4), canvas_size(4));
         let p = pad(4);
         compose(&s, 0, 0, &layers, false, false, &mut c);
@@ -282,6 +352,20 @@ mod tests {
         assert_eq!(c.get(cw - 1 - p - 3, p), 0xFFFF0000);
         compose(&s, 0, 0, &[], false, true, &mut c);
         assert_eq!(c.get(p, cw - 1 - p), 0xFF0000FF);
+    }
+
+    #[test]
+    fn behind_layer_under_frame_and_bbox() {
+        let mut img = Image::new(4, 4);
+        img.px[5] = 0xFF0000FF; // (1,1)
+        img.px[6] = 0xFF0000FF; // (2,1)
+        let s = Sheet::new(img, 4);
+        assert_eq!(s.content_x(0, 0), (1, 2));
+        let aura = Image { w: 1, h: 1, px: vec![0xFF00FF00] };
+        let l = [Layer { img: &aura, pivot: [0, 0], anchor: [1, 1], behind: true }];
+        let mut c = Image::new(canvas_size(4), canvas_size(4));
+        compose(&s, 0, 0, &l, false, false, &mut c);
+        assert_eq!(c.get(pad(4) + 1, pad(4) + 1), 0xFF0000FF);
     }
 
     #[test]

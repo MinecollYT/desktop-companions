@@ -4,7 +4,6 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use companion_core::AnimalDef;
-use companion_core::mods::ItemDef;
 
 use crate::gfx::{Image, Sheet};
 
@@ -68,11 +67,6 @@ pub fn animal_sheet(def: &AnimalDef) -> Sheet {
     Sheet::new(img, fs)
 }
 
-/// Accessoire-Bild. `None`, wenn die Datei fehlt (Layer wird dann weggelassen).
-pub fn item_image(it: &ItemDef) -> Option<Image> {
-    load(it.base_dir.as_deref(), &it.sprite).and_then(|b| Image::from_png(&b))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,8 +77,10 @@ mod tests {
         let c = Catalog::builtin();
         for a in &c.animals {
             let s = animal_sheet(a);
-            assert_ne!(s.img.px[0], 0xFFFF00FF, "{} ohne Bild", a.id);
-            assert!(s.img.px.iter().any(|p| p >> 24 != 0), "{} leer", a.id);
+            assert_ne!(s.get(0, 0), 0xFFFF00FF, "{} ohne Bild", a.id);
+            assert!((0..s.h).any(|y| (0..s.w).any(|x| s.get(x, y) >> 24 != 0)), "{} leer", a.id);
+            // palettiert: deutlich unter 4 Byte pro Pixel
+            assert!(s.pixel_bytes() < (s.w * s.h * 2) as usize, "{} nicht palettiert", a.id);
         }
     }
 

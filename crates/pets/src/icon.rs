@@ -29,7 +29,7 @@ pub fn from_sheet(sheet: &Sheet) -> HICON {
         for y in 0..sheet.fs {
             for x in 0..sheet.fs {
                 // Icons erwarten nicht-premultiplied; die Sprites haben fast nur Alpha 0/255
-                let p = sheet.img.get(x, y);
+                let p = sheet.get(x, y);
                 let a = p >> 24;
                 dst[(y * sheet.fs + x) as usize] = if a == 0 || a == 255 {
                     p
