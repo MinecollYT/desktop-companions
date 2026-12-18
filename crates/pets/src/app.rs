@@ -147,6 +147,7 @@ pub struct App {
     actions: Vec<Action>,
     pending: Vec<(u32, Action)>,
     nearby: Vec<Nearby>,
+    footprint: Option<Image>,
     tray: NOTIFYICONDATAW,
     pub taskbar_created: u32,
     settings: Option<Child>,
@@ -238,6 +239,7 @@ impl App {
             actions: Vec::with_capacity(16),
             pending: Vec::with_capacity(16),
             nearby: Vec::with_capacity(8),
+            footprint: None,
             tray,
             taskbar_created: unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) },
             settings: None,
@@ -720,24 +722,31 @@ impl App {
 
     fn spawn_footprint(&mut self, i: usize, x: f32, y: f32, facing: i8) {
         let s = self.pets[i].scale as i32;
-        // 4x3-Pixel-Abdruck in dunklem Grau
-        const PRINT: [&str; 3] = [".##.", "####", ".##."];
-        let (w, h) = (4 * s, 3 * s);
-        let mut win = Layered::new(&self.class, w, h, true);
-        let buf = win.buf();
-        for (ry, row) in PRINT.iter().enumerate() {
-            for (rx, c) in row.chars().enumerate() {
-                if c == '#' {
-                    for dy in 0..s {
-                        for dx in 0..s {
-                            buf[((ry as i32 * s + dy) * w + rx as i32 * s + dx) as usize] = gfx::premul(60, 50, 45, 150);
-                        }
+        let img = self.footprint.get_or_insert_with(|| {
+            assets::load(None, "items/footprint.png").and_then(|b| Image::from_png(&b)).unwrap_or_else(|| {
+                // Ersatz: 4x3-Abdruck
+                let mut i = Image::new(4, 3);
+                for (n, px) in i.px.iter_mut().enumerate() {
+                    if ![0, 3, 8, 11].contains(&n) {
+                        *px = gfx::premul(60, 50, 45, 150);
                     }
                 }
+                i
+            })
+        });
+        let (iw, ih) = (img.w as i32, img.h as i32);
+        let empty = img.empty_rows_bottom(0, 0, img.w, img.h) as i32;
+        let (w, h) = (iw * s, ih * s);
+        let mut win = Layered::new(&self.class, w, h, true);
+        let mut src = img.clone();
+        if facing < 0 {
+            for row in src.px.chunks_exact_mut(iw as usize) {
+                row.reverse();
             }
         }
+        gfx::scale_into(&src, s as u32, win.buf());
         let off = if facing > 0 { -w } else { 0 };
-        win.present(x as i32 + off, y as i32 - h, 255);
+        win.present(x as i32 + off, y as i32 - h + empty * s, 255);
         let fade = self.cfg.chaos.footprint_fade_secs as f64;
         self.popups.push(Popup { win, kind: PopKind::Footprint { born: unix_now(), fade } });
         self.schedule_popups();
