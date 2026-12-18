@@ -781,7 +781,8 @@ impl SettingsView {
                 });
             out.push(head.into_any_element());
 
-            if !variants.is_empty() {
+            // a single look (Garfield) has nothing to choose
+            if variants.len() > 1 {
                 let label = self.t("ui.wardrobe.color");
                 let mut grid = div().id("colors").role(Role::Group).aria_label(label.clone()).flex().flex_wrap().gap(px(8.));
                 for (n, (vid, key)) in variants.into_iter().enumerate() {

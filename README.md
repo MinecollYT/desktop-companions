@@ -63,7 +63,7 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/settings-behavior.png" alt="Settings, Behavior tab: on and off switches for movement, mood, mouse and chaos"><br><b>Behavior</b><br>One switch per behavior: movement, mood, mouse and chaos.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="The eight animals in a row, front view, once plain and once with a top hat and glasses"><br><b>Eight animals</b><br>Alien, duck, crab, Claude, cat, frog, penguin and slime, 32x32 pixel art drawn for this project.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="The eight animals in a row, front view, once plain and once with a top hat and glasses"><br><b>Nine animals</b><br>Alien, duck, crab, Claude, cat, Garfield, frog, penguin and slime, 32x32 pixel art drawn for this project.</td>
   </tr>
 </table>
 
@@ -71,9 +71,10 @@ Written in Rust. Two small exes, no runtime, no account, nothing to set up.</p>
 
 **Animals**
 
-- Eight animals: alien, duck, crab, Claude, cat, frog, penguin and slime. Original 32x32 pixel art,
-  scaled in whole steps so the pixels stay sharp. 17 animations each, front, side and back view.
-- Color variants: six per animal (seven for the cat), a random one for every new companion,
+- Nine animals: alien, duck, crab, Claude, cat, Garfield (a chubby ginger tabby modeled on a real
+  cat), frog, penguin and slime. Original 32x32 pixel art, scaled in whole steps so the pixels stay
+  sharp. 17 animations each, front, side and back view.
+- Color variants: six per animal (seven for the cat; Garfield has a single fixed look), a random one for every new companion,
   changeable per companion in the Wardrobe. Each companion is also tinted slightly differently
   (can be turned off).
 - Up to 100 companions at once, any mix. They notice each other and meet up.

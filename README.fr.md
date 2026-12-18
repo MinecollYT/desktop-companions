@@ -64,7 +64,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/settings-behavior.png" alt="Paramètres, onglet Comportement : interrupteurs activé et désactivé pour le mouvement, l’humeur, la souris et le chaos"><br><b>Comportement</b><br>Un interrupteur par comportement : mouvement, humeur, souris et chaos.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Les huit animaux en rangée, vus de face, une fois sans rien et une fois avec un haut-de-forme et des lunettes"><br><b>Huit animaux</b><br>Alien, canard, crabe, Claude, chat, grenouille, pingouin et slime, pixel art 32x32 dessiné pour ce projet.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Les huit animaux en rangée, vus de face, une fois sans rien et une fois avec un haut-de-forme et des lunettes"><br><b>Neuf animaux</b><br>Alien, canard, crabe, Claude, chat, Garfield, grenouille, pingouin et slime, pixel art 32x32 dessiné pour ce projet.</td>
   </tr>
 </table>
 
@@ -72,10 +72,11 @@
 
 **Animaux**
 
-- Huit animaux : alien, canard, crabe, Claude, chat, grenouille, pingouin et slime. Pixel art 32x32
-  original, mis à l’échelle par paliers entiers pour que les pixels restent nets. 17 animations
-  chacun, vue de face, de côté et de dos.
-- Variantes de couleur : six par animal (sept pour le chat), une au hasard pour chaque nouveau
+- Neuf animaux : alien, canard, crabe, Claude, chat, Garfield (un chat tigré roux bien rond, inspiré
+  d’un vrai chat), grenouille, pingouin et slime. Pixel art 32x32 original, mis à l’échelle par
+  paliers entiers pour que les pixels restent nets. 17 animations chacun, vue de face, de côté et
+  de dos.
+- Variantes de couleur : six par animal (sept pour le chat ; Garfield n’a qu’un seul look fixe), une au hasard pour chaque nouveau
   compagnon, modifiable par compagnon dans la Garde-robe. Chaque compagnon a aussi une teinte
   légèrement différente (désactivable).
 - Jusqu’à 100 compagnons à la fois, dans n’importe quel mélange. Ils se remarquent et se retrouvent.

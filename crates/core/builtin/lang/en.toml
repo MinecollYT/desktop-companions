@@ -22,6 +22,7 @@ duck = "Duck"
 crab = "Crab"
 claude = "Claude"
 cat = "Cat"
+garfield = "Garfield"
 frog = "Frog"
 penguin = "Penguin"
 slime = "Slime"
@@ -66,6 +67,9 @@ white = "White"
 calico = "Calico"
 siamese = "Siamese"
 tortie = "Tortoiseshell"
+
+[variant.garfield]
+original = "Original"
 
 [variant.frog]
 green = "Green"

@@ -63,7 +63,7 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/settings-behavior.png" alt="Ajustes, pestaña Comportamiento: interruptores de activado y desactivado para movimiento, humor, ratón y caos"><br><b>Comportamiento</b><br>Un interruptor por comportamiento: movimiento, humor, ratón y caos.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Los ocho animales en fila, vista frontal, una vez sin nada y otra con sombrero de copa y gafas"><br><b>Ocho animales</b><br>Alienígena, pato, cangrejo, Claude, gato, rana, pingüino y slime, pixel art de 32x32 dibujado para este proyecto.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Los ocho animales en fila, vista frontal, una vez sin nada y otra con sombrero de copa y gafas"><br><b>Nueve animales</b><br>Alienígena, pato, cangrejo, Claude, gato, Garfield, rana, pingüino y slime, pixel art de 32x32 dibujado para este proyecto.</td>
   </tr>
 </table>
 
@@ -71,10 +71,11 @@ Escrito en Rust. Dos exe pequeños, sin runtime, sin cuenta, nada que configurar
 
 **Animales**
 
-- Ocho animales: alienígena, pato, cangrejo, Claude, gato, rana, pingüino y slime. Pixel art
-  original de 32x32, escalado en pasos enteros para que los píxeles se vean nítidos. 17
-  animaciones cada uno, vista frontal, lateral y trasera.
-- Variantes de color: seis por animal (siete para el gato), una al azar para cada compañero
+- Nueve animales: alienígena, pato, cangrejo, Claude, gato, Garfield (un gato atigrado pelirrojo y
+  regordete basado en un gato real), rana, pingüino y slime. Pixel art original de 32x32, escalado
+  en pasos enteros para que los píxeles se vean nítidos. 17 animaciones cada uno, vista frontal,
+  lateral y trasera.
+- Variantes de color: seis por animal (siete para el gato; Garfield tiene un único aspecto fijo), una al azar para cada compañero
   nuevo, cambiable por compañero en el Armario. Además cada compañero tiene un tono un poco
   distinto (se puede desactivar).
 - Hasta 100 compañeros a la vez, en cualquier combinación. Se notan entre sí y se encuentran.

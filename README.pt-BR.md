@@ -63,7 +63,7 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/settings-behavior.png" alt="Configurações, aba Comportamento: interruptores de ligado e desligado para movimento, humor, mouse e caos"><br><b>Comportamento</b><br>Um interruptor por comportamento: movimento, humor, mouse e caos.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Os oito animais em fila, vista de frente, uma vez sem nada e outra com cartola e óculos"><br><b>Oito animais</b><br>Alienígena, pato, caranguejo, Claude, gato, sapo, pinguim e slime, pixel art de 32x32 desenhada para este projeto.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Os oito animais em fila, vista de frente, uma vez sem nada e outra com cartola e óculos"><br><b>Nove animais</b><br>Alienígena, pato, caranguejo, Claude, gato, Garfield, sapo, pinguim e slime, pixel art de 32x32 desenhada para este projeto.</td>
   </tr>
 </table>
 
@@ -71,10 +71,11 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
 
 **Animais**
 
-- Oito animais: alienígena, pato, caranguejo, Claude, gato, sapo, pinguim e slime. Pixel art
-  original de 32x32, ampliada em passos inteiros para os pixels ficarem nítidos. 17 animações
-  cada um, vista de frente, de lado e de costas.
-- Variantes de cor: seis por animal (sete para o gato), uma aleatória para cada companheiro novo,
+- Nove animais: alienígena, pato, caranguejo, Claude, gato, Garfield (um gato rajado laranja
+  fofinho baseado em um gato de verdade), sapo, pinguim e slime. Pixel art original de 32x32,
+  ampliada em passos inteiros para os pixels ficarem nítidos. 17 animações cada um, vista de
+  frente, de lado e de costas.
+- Variantes de cor: seis por animal (sete para o gato; o Garfield tem um único visual fixo), uma aleatória para cada companheiro novo,
   alterável por companheiro no Guarda-roupa. Cada companheiro também tem um tom um pouco
   diferente (pode ser desligado).
 - Até 100 companheiros ao mesmo tempo, em qualquer mistura. Eles se notam e se encontram.

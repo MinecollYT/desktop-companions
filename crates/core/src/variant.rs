@@ -150,6 +150,13 @@ mod tests {
     fn builtin_variants_resolve() {
         let c = Catalog::builtin();
         for a in &c.animals {
+            if a.id == "garfield" {
+                // an individual: a single look with an empty table, so the tint changes nothing
+                assert_eq!(a.variants.len(), 1);
+                assert!(a.variants[0].colors.is_empty());
+                assert!(Recolor::new(a, "", Some(TINT_RANGE)).is_empty());
+                continue;
+            }
             assert!(a.variants.len() >= 6, "{} has {} variants", a.id, a.variants.len());
             let first = Recolor::new(a, "", None);
             assert_eq!(first, Recolor::new(a, &a.variants[0].id, None));

@@ -611,14 +611,14 @@ mod tests {
     #[test]
     fn builtin_has_all_animals() {
         let c = Catalog::builtin();
-        for id in ["alien", "duck", "crab", "claude", "cat", "frog", "penguin", "slime"] {
+        for id in ["alien", "duck", "crab", "claude", "cat", "garfield", "frog", "penguin", "slime"] {
             let a = c.animal(id).unwrap_or_else(|| panic!("{id} missing"));
             for &(name, ..) in STANDARD_ANIMS {
                 assert!(a.anims.contains_key(name), "{id} lacks {name}");
             }
             assert!(a.default_anchors.head.is_some(), "{id} lacks head anchor");
         }
-        assert_eq!(c.animals.len(), 8);
+        assert_eq!(c.animals.len(), 9);
     }
 
     #[test]
@@ -676,7 +676,7 @@ id = "noslot"
         assert_eq!(d.anchor("walk", 0, Slot::Head), Some([10, 4]));
         assert_eq!(d.anchor("walk", 5, Slot::Head), Some([11, 4]));
         assert_eq!(d.anchor("walk", 0, Slot::Eyes), d.default_anchors.eyes);
-        assert_eq!(c.animals.len(), 9);
+        assert_eq!(c.animals.len(), 10);
         assert_eq!(c.animal("dragon").unwrap().anchor("unknown_anim", 0, Slot::Head), Some([16, 2]));
         assert_eq!(c.item("cheat_hat").unwrap().price, None);
         assert!(c.item("noslot").is_none());

@@ -64,7 +64,7 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/de/settings-behavior.png" alt="Einstellungen, Reiter Verhalten: An- und Aus-Schalter für Bewegung, Laune, Maus und Chaos"><br><b>Verhalten</b><br>Ein Schalter pro Verhalten: Bewegung, Laune, Maus und Chaos.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Die acht Tiere nebeneinander von vorn, einmal ohne und einmal mit Zylinder und Brille"><br><b>Acht Tiere</b><br>Alien, Ente, Krabbe, Claude, Katze, Frosch, Pinguin und Schleim, 32x32-Pixel-Art, eigens für dieses Projekt gezeichnet.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/animals.png" alt="Die acht Tiere nebeneinander von vorn, einmal ohne und einmal mit Zylinder und Brille"><br><b>Neun Tiere</b><br>Alien, Ente, Krabbe, Claude, Katze, Garfield, Frosch, Pinguin und Schleim, 32x32-Pixel-Art, eigens für dieses Projekt gezeichnet.</td>
   </tr>
 </table>
 
@@ -72,10 +72,10 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
 
 **Tiere**
 
-- Acht Tiere: Alien, Ente, Krabbe, Claude, Katze, Frosch, Pinguin und Schleim. Eigene
-  32x32-Pixel-Art, in ganzen Stufen skaliert, damit die Pixel scharf bleiben. Je 17 Animationen,
-  Ansicht von vorn, von der Seite und von hinten.
-- Farbvarianten: sechs pro Tier (sieben bei der Katze), jeder neue Begleiter bekommt eine
+- Neun Tiere: Alien, Ente, Krabbe, Claude, Katze, Garfield (ein rundlicher rotgetigerter Kater nach
+  echtem Vorbild), Frosch, Pinguin und Schleim. Eigene 32x32-Pixel-Art, in ganzen Stufen skaliert,
+  damit die Pixel scharf bleiben. Je 17 Animationen, Ansicht von vorn, von der Seite und von hinten.
+- Farbvarianten: sechs pro Tier (sieben bei der Katze, Garfield hat nur einen festen Look), jeder neue Begleiter bekommt eine
   zufällige, in der Garderobe pro Begleiter umstellbar. Dazu ist jeder Begleiter leicht anders
   getönt (abschaltbar).
 - Bis zu 100 Begleiter gleichzeitig, beliebig gemischt. Sie bemerken sich gegenseitig und treffen
