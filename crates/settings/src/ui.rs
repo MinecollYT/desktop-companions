@@ -655,7 +655,7 @@ impl SettingsView {
         for (row, (id, key)) in selected.iter().enumerate() {
             let n = self.store.cfg.pets.iter().filter(|p| &p.animal == id).count();
             let label = self.tf("ui.pets.count", &[("name", self.store.i18n.get(key))]);
-            let mut steps = div().id(("cnt", row)).role(Role::Group).aria_label(label.clone()).flex().gap(px(4.));
+            let mut steps = div().id(("cnt", row)).role(Role::Group).aria_label(label.clone()).flex().flex_wrap().gap(px(4.));
             for k in 1..=5usize {
                 let id = id.clone();
                 steps = steps.child(self.step_btn(
@@ -670,11 +670,11 @@ impl SettingsView {
                     },
                 ));
             }
-            bx = bx.child(self.opt_row().child(div().flex_1().child(label)).child(steps));
+            bx = bx.child(self.opt_row().child(div().flex_1().min_w_0().child(label)).child(steps));
         }
         let scale = self.store.cfg.scale;
         let size_label = self.t("ui.pets.size");
-        let mut steps = div().id("size").role(Role::Group).aria_label(size_label.clone()).flex().gap(px(4.));
+        let mut steps = div().id("size").role(Role::Group).aria_label(size_label.clone()).flex().flex_wrap().gap(px(4.));
         for k in 1..=6u32 {
             steps = steps.child(self.step_btn(
                 ("size", k as usize),
@@ -685,7 +685,7 @@ impl SettingsView {
                 move |this, _, _| this.store.edit_cfg(|c| c.scale = k as f32),
             ));
         }
-        bx = bx.child(self.opt_row().child(div().flex_1().child(size_label)).child(steps));
+        bx = bx.child(self.opt_row().child(div().flex_1().min_w_0().child(size_label)).child(steps));
 
         vec![self.h1(self.t("ui.pets.title")).into_any_element(), grid.into_any_element(), div().h(px(8.)).into_any_element(), bx.into_any_element()]
     }
@@ -855,7 +855,7 @@ impl SettingsView {
                 shop = shop.child(
                     self.opt_row()
                         .child(div().w(px(48.)).flex().justify_center().child(self.item_image(&id, &name, 40.0)))
-                        .child(div().flex_1().child(name))
+                        .child(div().flex_1().min_w_0().child(name))
                         .when(!unique, |d| d.child(div().text_color(c(SOFT)).child(self.tf("ui.wardrobe.stock", &[("n", &have.to_string())]))))
                         .child(div().w(px(50.)).flex().justify_end().text_color(c(YELLOW)).child(price.to_string()))
                         .child(state),
@@ -916,7 +916,7 @@ impl SettingsView {
                 self.opt_row()
                     .text_size(px(14.))
                     .text_color(c(SOFT))
-                    .child(div().flex_1().overflow_hidden().text_ellipsis().whitespace_nowrap().child(folder))
+                    .child(div().flex_1().min_w_0().child(folder))
                     .child(memes_btn),
             )
             .child(notes)
@@ -1098,7 +1098,7 @@ impl SettingsView {
             .child(self.toggle("full", "settings.hide_on_fullscreen", |c| &mut c.hide_on_fullscreen, cx));
         let esc = self.store.cfg.hold_esc_quit_secs.round() as u32;
         let esc_label = self.t("ui.system.esc_label");
-        let mut steps = div().id("esc").role(Role::Group).aria_label(esc_label.clone()).flex().gap(px(4.));
+        let mut steps = div().id("esc").role(Role::Group).aria_label(esc_label.clone()).flex().flex_wrap().gap(px(4.));
         for k in [0u32, 1, 2, 3, 5] {
             steps = steps.child(self.step_btn(("esc", k as usize), k.to_string(), esc == k, format!("{esc_label}: {k}").into(), cx, move |this, _, _| {
                 this.store.edit_cfg(|c| c.hold_esc_quit_secs = k as f32)
@@ -1107,14 +1107,14 @@ impl SettingsView {
         let info = if esc == 0 { self.t("ui.system.esc_off") } else { self.tf("ui.system.esc_info", &[("n", &esc.to_string())]) };
         let extras = self
             .panel(self.t("ui.system.extras"))
-            .child(self.opt_row().child(div().flex_1().child(self.t("ui.system.mods"))).child(
+            .child(self.opt_row().child(div().flex_1().min_w_0().child(self.t("ui.system.mods"))).child(
                 self.pbtn("mods", self.t("ui.system.open_folder").to_uppercase(), CORAL, cx, |this, _, cx| {
                     std::fs::create_dir_all(&this.store.paths.mods).ok();
                     cx.open_with_system(&this.store.paths.root);
                 }),
             ))
-            .child(self.opt_row().child(div().flex_1().child(esc_label)).child(steps))
-            .child(self.opt_row().text_color(c(SOFT)).child(info));
+            .child(div().flex().flex_col().gap(px(4.)).py(px(4.)).child(esc_label).child(steps))
+            .child(div().py(px(4.)).text_color(c(SOFT)).child(info));
         vec![self.h1(self.t("ui.tab.system")).into_any_element(), masonry(vec![(win, 3), (extras, 5)]).into_any_element()]
     }
 
