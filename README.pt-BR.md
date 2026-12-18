@@ -132,6 +132,7 @@ Escrito em Rust. Dois exe pequenos, sem runtime, sem conta, nada para configurar
 - Ícone na bandeja com menu, iniciar com o Windows (opcional), segurar Esc para sair.
 - Alemão e inglês, alternáveis, todos os textos em arquivos.
 - Mods: animais, acessórios, itens, conquistas e textos próprios. Veja [Mods](#mods).
+- Atualização automática assinada (pode ser desligada). Veja [Privacidade](#privacidade).
 
 ## Controles
 
@@ -195,7 +196,22 @@ Uma entrada com o mesmo ID de uma embutida a substitui. Os caminhos dentro de um
 O Desktop Companions não tem contas, telemetria nem anúncios. Configuração, save e mods ficam na
 pasta do aplicativo no seu PC.
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**Busca de atualizações:** o aplicativo pergunta ao GitHub se existe uma versão mais nova. É a única
+conexão de rede que ele faz.
+
+- **Quando:** 60 s depois de iniciar e depois a cada 24 h.
+- **Para onde:** `api.github.com` para a verificação. Quando você instala uma atualização, o
+  download também vem de `github.com` e do servidor de downloads do GitHub
+  (`*.githubusercontent.com`).
+- **O que é enviado:** só o User-Agent `desktop-companions/<versão>`. Nenhum dado de usuário,
+  nenhum ID, nenhuma configuração, nenhuma telemetria. O GitHub vê seu endereço IP como em qualquer
+  acesso web, veja a [Declaração de Privacidade do GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+- **Assinada:** toda atualização é assinada com ed25519 e verificada antes de ser instalada:
+  assinatura, SHA-256 e uma versão maior que a instalada.
+- **Desligar:** Settings > System > Updates > "Check for updates" desligado. Aí o aplicativo não
+  abre nenhuma conexão de rede por conta própria; só o botão "Check now" ainda consulta o GitHub
+  quando você clica nele.
+- **Log:** o último resultado fica salvo localmente em `%LOCALAPPDATA%\DesktopCompanions\update.log`.
 
 O que o programa lê e faz, conferido no código:
 

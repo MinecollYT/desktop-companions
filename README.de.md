@@ -135,6 +135,7 @@ In Rust geschrieben. Zwei kleine exe-Dateien, keine Runtime, kein Konto, nichts 
 - Tray-Icon mit Menü, Start mit Windows (optional), Esc halten zum Beenden.
 - Deutsch und Englisch, umschaltbar, alle Texte in Dateien.
 - Mods: eigene Tiere, Accessoires, Items, Erfolge und Texte. Siehe [Mods](#mods).
+- Signiertes Auto-Update (abschaltbar). Siehe [Datenschutz](#datenschutz).
 
 ## Bedienung
 
@@ -199,7 +200,21 @@ zum Mod-Ordner. Kaputte Mod-Dateien werden übersprungen, der Rest lädt trotzde
 Desktop Companions hat keine Konten, keine Telemetrie und keine Werbung. Config, Spielstand und
 Mods bleiben im App-Ordner auf deinem PC.
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**Update-Prüfung:** Die App fragt bei GitHub nach, ob es eine neuere Version gibt. Das ist die
+einzige Netzwerkverbindung, die sie aufbaut.
+
+- **Wann:** 60 s nach dem Start, danach alle 24 h.
+- **Wohin:** `api.github.com` für die Prüfung. Wenn du ein Update installierst, kommt der Download
+  zusätzlich von `github.com` und GitHubs Download-Server (`*.githubusercontent.com`).
+- **Was gesendet wird:** nur der User-Agent `desktop-companions/<version>`. Keine Nutzerdaten, keine
+  IDs, keine Einstellungen, keine Telemetrie. GitHub sieht deine IP-Adresse wie bei jedem
+  Webaufruf, siehe [GitHub-Datenschutzerklärung](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+- **Signiert:** Jedes Update ist mit ed25519 signiert und wird vor der Installation geprüft:
+  Signatur, SHA-256 und eine höhere Version als die installierte.
+- **Abschalten:** Einstellungen > System > Updates > "Nach Updates suchen" aus. Dann baut die App
+  von sich aus keine Netzwerkverbindung mehr auf; nur der Knopf "Jetzt prüfen" fragt noch bei
+  GitHub nach, wenn du ihn drückst.
+- **Log:** Das letzte Ergebnis liegt lokal in `%LOCALAPPDATA%\DesktopCompanions\update.log`.
 
 Was das Programm liest und tut, am Code geprüft:
 

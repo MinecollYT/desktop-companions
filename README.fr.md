@@ -134,6 +134,7 @@
   pour quitter.
 - Allemand et anglais, au choix, tous les textes dans des fichiers.
 - Mods : vos propres animaux, accessoires, objets, succès et textes. Voir [Mods](#mods).
+- Mise à jour automatique signée (désactivable). Voir [Confidentialité](#confidentialité).
 
 ## Commandes
 
@@ -198,7 +199,22 @@ relatifs au dossier du mod. Les fichiers de mod cassés sont ignorés ; le reste
 Desktop Companions n’a ni compte, ni télémétrie, ni publicité. La config, la sauvegarde et les mods
 restent dans le dossier de l’application sur votre PC.
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**Recherche de mises à jour :** l’application demande à GitHub s’il existe une version plus
+récente. C’est la seule connexion réseau qu’elle établit.
+
+- **Quand :** 60 s après le démarrage, puis toutes les 24 h.
+- **Où :** `api.github.com` pour la vérification. Quand vous installez une mise à jour, le
+  téléchargement vient aussi de `github.com` et du serveur de téléchargement de GitHub
+  (`*.githubusercontent.com`).
+- **Ce qui est envoyé :** uniquement le User-Agent `desktop-companions/<version>`. Aucune donnée
+  utilisateur, aucun identifiant, aucun réglage, aucune télémétrie. GitHub voit votre adresse IP
+  comme pour toute requête web, voir la [déclaration de confidentialité de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+- **Signée :** chaque mise à jour est signée avec ed25519 et vérifiée avant l’installation :
+  signature, SHA-256 et une version plus élevée que celle installée.
+- **Désactiver :** Settings > System > Updates > « Check for updates » sur off. L’application
+  n’établit alors plus aucune connexion réseau d’elle-même ; seul le bouton « Check now » interroge
+  encore GitHub quand vous cliquez dessus.
+- **Journal :** le dernier résultat est enregistré localement dans `%LOCALAPPDATA%\DesktopCompanions\update.log`.
 
 Ce que le programme lit et fait, vérifié dans le code :
 

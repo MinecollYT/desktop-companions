@@ -122,6 +122,7 @@
 - 带菜单的托盘图标，随 Windows 启动（可选），按住 Esc 退出。
 - 德语和英语，可切换，所有文本都在文件中。
 - Mod：自己的动物、配饰、物品、成就和文本。参见 [Mods](#mods)。
+- 带签名的自动更新（可关闭）。参见 [隐私](#隐私)。
 
 ## 操作
 
@@ -180,7 +181,14 @@
 
 Desktop Companions 没有账号、没有遥测、没有广告。配置、存档和 mod 都保存在你电脑上的应用文件夹中。
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**检查更新：** 应用会询问 GitHub 是否有更新的版本。这是它唯一的网络连接。
+
+- **何时：** 启动 60 秒后，之后每 24 小时一次。
+- **连接到：** 检查时连接 `api.github.com`。安装更新时，下载还会来自 `github.com` 和 GitHub 的下载服务器（`*.githubusercontent.com`）。
+- **发送内容：** 只有 User-Agent `desktop-companions/<版本>`。不发送用户数据、ID、设置或遥测。和任何网页请求一样，GitHub 能看到你的 IP 地址，参见 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。
+- **签名：** 每个更新都用 ed25519 签名，并在安装前验证签名、SHA-256，以及版本是否高于已安装版本。
+- **关闭：** Settings > System > Updates > 关闭 "Check for updates"。之后应用不会自行建立任何网络连接；只有你点击 "Check now" 按钮时才会询问 GitHub。
+- **日志：** 最后一次结果保存在本地的 `%LOCALAPPDATA%\DesktopCompanions\update.log`。
 
 程序读取和执行的内容，已对照代码核实：
 

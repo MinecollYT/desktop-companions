@@ -123,6 +123,7 @@ Rust で書かれています。小さな exe が 2 つだけ。ランタイム�
 - メニュー付きのトレイ アイコン、Windows 起動時の自動開始 (任意)、Esc 長押しで終了。
 - ドイツ語と英語を切り替えられ、すべてのテキストはファイルにあります。
 - Mods: 独自の動物、アクセサリー、アイテム、実績、テキスト。[Mods](#mods) を参照してください。
+- 署名付きの自動アップデート (オフにできます)。[プライバシー](#プライバシー) を参照してください。
 
 ## 操作方法
 
@@ -181,7 +182,14 @@ mod は、`%APPDATA%\DesktopCompanions\mods\` 内にある `mod.toml` を含む�
 
 Desktop Companions には、アカウント、テレメトリ、広告がありません。設定、セーブ、mods はお使いの PC のアプリ フォルダーに残ります。
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**アップデートの確認:** アプリは新しいバージョンがあるかを GitHub に問い合わせます。これがアプリの行う唯一のネットワーク接続です。
+
+- **いつ:** 起動から 60 秒後、その後は 24 時間ごと。
+- **接続先:** 確認には `api.github.com`。アップデートをインストールするときは、ダウンロードのために `github.com` と GitHub のダウンロード サーバー (`*.githubusercontent.com`) にも接続します。
+- **送信される内容:** User-Agent `desktop-companions/<バージョン>` のみ。ユーザー データ、ID、設定、テレメトリは送りません。GitHub には通常の Web リクエストと同じく IP アドレスが見えます。[GitHub のプライバシーに関する声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) を参照してください。
+- **署名:** すべてのアップデートは ed25519 で署名され、インストール前に署名、SHA-256、インストール済みより新しいバージョンであることを検証します。
+- **オフにする:** Settings > System > Updates > "Check for updates" をオフ。アプリが自分からネットワークに接続することはなくなります。"Check now" ボタンを押したときだけ GitHub に問い合わせます。
+- **ログ:** 最後の結果はローカルの `%LOCALAPPDATA%\DesktopCompanions\update.log` に保存されます。
 
 プログラムが読み取ること、行うこと (コードで確認済み):
 

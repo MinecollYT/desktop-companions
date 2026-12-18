@@ -122,6 +122,7 @@
 - 附選單的系統匣圖示，隨 Windows 啟動（可選），按住 Esc 結束。
 - 德文和英文，可切換，所有文字都在檔案中。
 - Mod：自己的動物、配件、物品、成就和文字。請參閱 [Mods](#mods)。
+- 有簽章的自動更新（可關閉）。請參閱 [隱私權](#隱私權)。
 
 ## 操作
 
@@ -180,7 +181,14 @@
 
 Desktop Companions 沒有帳號、沒有遙測、沒有廣告。設定、存檔和 mod 都保存在你電腦上的應用程式資料夾中。
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**檢查更新：** 應用程式會詢問 GitHub 是否有較新的版本。這是它唯一的網路連線。
+
+- **何時：** 啟動 60 秒後，之後每 24 小時一次。
+- **連線到：** 檢查時連線 `api.github.com`。安裝更新時，下載還會來自 `github.com` 和 GitHub 的下載伺服器（`*.githubusercontent.com`）。
+- **傳送內容：** 只有 User-Agent `desktop-companions/<版本>`。不傳送使用者資料、ID、設定或遙測。和任何網頁請求一樣，GitHub 能看到你的 IP 位址，請參閱 [GitHub 隱私權聲明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。
+- **簽章：** 每個更新都以 ed25519 簽章，並在安裝前驗證簽章、SHA-256，以及版本是否高於已安裝的版本。
+- **關閉：** Settings > System > Updates > 關閉 "Check for updates"。之後應用程式不會自行建立任何網路連線；只有你按下 "Check now" 按鈕時才會詢問 GitHub。
+- **記錄：** 最後一次結果儲存在本機的 `%LOCALAPPDATA%\DesktopCompanions\update.log`。
 
 程式讀取和執行的內容，已對照程式碼查證：
 

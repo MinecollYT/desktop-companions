@@ -123,6 +123,7 @@ Rust로 작성했습니다. 작은 exe 두 개, 런타임 없음, 계정 없음,
 - 메뉴가 있는 트레이 아이콘, Windows 시작 시 자동 실행 (선택), Esc를 길게 눌러 종료.
 - 독일어와 영어를 전환할 수 있고, 모든 텍스트는 파일에 있습니다.
 - Mods: 직접 만든 동물, 액세서리, 아이템, 업적, 텍스트. [Mods](#mods)를 참고하세요.
+- 서명된 자동 업데이트(끌 수 있음). [개인정보 보호](#개인정보-보호)를 참고하세요.
 
 ## 조작
 
@@ -181,7 +182,14 @@ mod는 `%APPDATA%\DesktopCompanions\mods\` 안에 `mod.toml`이 있는 폴더입
 
 Desktop Companions에는 계정, 원격 측정, 광고가 없습니다. 설정, 저장 데이터, mods는 내 PC의 앱 폴더에만 남습니다.
 
-<UPDATE-DATENSCHUTZ FOLGT>
+**업데이트 확인:** 앱은 새 버전이 있는지 GitHub에 물어봅니다. 앱이 하는 유일한 네트워크 연결입니다.
+
+- **언제:** 시작 60초 후, 그 뒤로 24시간마다.
+- **어디로:** 확인은 `api.github.com`. 업데이트를 설치할 때는 다운로드를 위해 `github.com`과 GitHub 다운로드 서버(`*.githubusercontent.com`)에도 연결합니다.
+- **보내는 내용:** User-Agent `desktop-companions/<버전>`만 보냅니다. 사용자 데이터, ID, 설정, 원격 측정은 보내지 않습니다. 다른 웹 요청과 마찬가지로 GitHub는 IP 주소를 봅니다. [GitHub 개인정보처리방침](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)을 참고하세요.
+- **서명:** 모든 업데이트는 ed25519로 서명되어 있고 설치 전에 서명, SHA-256, 설치된 버전보다 높은 버전인지 검증합니다.
+- **끄기:** Settings > System > Updates > "Check for updates" 끄기. 그러면 앱은 스스로 네트워크에 연결하지 않습니다. "Check now" 버튼을 누를 때만 GitHub에 물어봅니다.
+- **로그:** 마지막 결과는 로컬의 `%LOCALAPPDATA%\DesktopCompanions\update.log`에 저장됩니다.
 
 프로그램이 읽고 하는 일 (코드로 확인함):
 
